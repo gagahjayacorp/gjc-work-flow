@@ -36,12 +36,12 @@ export default function ProfitReport() {
 
   const byBranch = {};
   rows.forEach((c) => {
-    const b = byBranch[c.branch_id] || { name: c.branch_name, omzet: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false };
-    b.omzet += c.total_omzet; b.discount += c.discount; b.operational += c.operational_cost; b.profit += c.profit; b.sold += c.total_sold; b.selisih += (c.selisih || 0); b.closed = true;
+    const b = byBranch[c.branch_id] || { name: c.branch_name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false };
+    b.omzet += c.total_omzet; b.cash += (c.total_cash || 0); b.qris += (c.total_qris || 0); b.discount += c.discount; b.operational += c.operational_cost; b.profit += c.profit; b.sold += c.total_sold; b.selisih += (c.selisih || 0); b.closed = true;
     byBranch[c.branch_id] = b;
   });
-  const list = branches.map((br) => byBranch[br.id] || { name: br.name, omzet: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false });
-  const tot = list.reduce((a, b) => ({ omzet: a.omzet + b.omzet, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
+  const list = branches.map((br) => byBranch[br.id] || { name: br.name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false });
+  const tot = list.reduce((a, b) => ({ omzet: a.omzet + b.omzet, cash: a.cash + b.cash, qris: a.qris + b.qris, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
 
   const editPreview = editDoc ? (() => {
     let sold = 0, omzet = 0;
@@ -66,7 +66,7 @@ export default function ProfitReport() {
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
+            <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Cash</th><th className="text-right px-4 py-3">QRIS</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
           </thead>
           <tbody>
             {list.map((b, i) => (
@@ -74,6 +74,8 @@ export default function ProfitReport() {
                 <td className="px-4 py-3 font-medium">{b.name}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{b.sold}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{rp(b.omzet)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.cash)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.qris)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.discount)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.operational)}</td>
                 <td className="px-4 py-3 text-right tabular-nums font-bold text-green-700">{rp(b.profit)}</td>

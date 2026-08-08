@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { PageHeader, rp } from "@/components/ui-kit";
 import { Plus, PencilSimple, MagnifyingGlass, UploadSimple, Trash } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -8,6 +9,7 @@ import { toast } from "sonner";
 const empty = { name: "", sku_code: "", category: "", unit: "pcs", price: 0, cost_price: 0, min_stock: 0, active: true };
 
 export default function Products() {
+  const { isOwner } = useAuth();
   const [items, setItems] = useState([]);
   const [cats, setCats] = useState([]);
   const [q, setQ] = useState("");
@@ -97,7 +99,7 @@ export default function Products() {
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[640px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="px-4 py-3 w-10"><input type="checkbox" data-testid="select-all-products" checked={filtered.length > 0 && filtered.every((p) => selected.includes(p.id))} onChange={toggleAll} /></th><th className="text-left px-4 py-3">Nama Produk</th><th className="text-left px-4 py-3">Kategori</th><th className="text-right px-4 py-3">Harga Beli</th><th className="text-right px-4 py-3">Harga Jual</th><th className="text-right px-4 py-3">Min</th><th className="text-left px-4 py-3">Satuan</th><th className="px-4 py-3"></th></tr>
+            <tr><th className="px-4 py-3 w-10"><input type="checkbox" data-testid="select-all-products" checked={filtered.length > 0 && filtered.every((p) => selected.includes(p.id))} onChange={toggleAll} /></th><th className="text-left px-4 py-3">Nama Produk</th><th className="text-left px-4 py-3">Kategori</th>{isOwner && <th className="text-right px-4 py-3">Harga Beli</th>}<th className="text-right px-4 py-3">Harga Jual</th><th className="text-right px-4 py-3">Min</th><th className="text-left px-4 py-3">Satuan</th><th className="px-4 py-3"></th></tr>
           </thead>
           <tbody>
             {filtered.map((p) => (
@@ -105,7 +107,7 @@ export default function Products() {
                 <td className="px-4 py-3"><input type="checkbox" data-testid={`select-product-${p.id}`} checked={selected.includes(p.id)} onChange={() => toggleOne(p.id)} /></td>
                 <td className="px-4 py-3 font-medium">{p.name}</td>
                 <td className="px-4 py-3"><span className="text-xs bg-slate-100 rounded px-2 py-1">{p.category || "Umum"}</span></td>
-                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(p.cost_price)}</td>
+                {isOwner && <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(p.cost_price)}</td>}
                 <td className="px-4 py-3 text-right tabular-nums">{rp(p.price)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{p.min_stock || 0}</td>
                 <td className="px-4 py-3">{p.unit}</td>
@@ -126,7 +128,7 @@ export default function Products() {
               <div><label className="text-sm font-medium">Satuan</label><input data-testid="product-unit-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="text-sm font-medium">Harga Beli (Rp)</label><input data-testid="product-cost-input" type="number" min="0" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              {isOwner && <div><label className="text-sm font-medium">Harga Beli (Rp)</label><input data-testid="product-cost-input" type="number" min="0" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>}
               <div><label className="text-sm font-medium">Harga Jual (Rp)</label><input data-testid="product-price-input" type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
