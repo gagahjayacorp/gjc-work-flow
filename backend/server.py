@@ -219,6 +219,134 @@ async def list_branches(user: dict = Depends(get_current_user)):
         return [b] if b else []
     return await db.branches.find({}, {"_id": 0}).sort("name", 1).to_list(100)
 
+# ---------------- Branch & User Management (Owner) ----------------
+class BranchBody(BaseModel):
+    name: str
+    code: Optional[str] = ""
+
+@api.post("/branches")
+async def create_branch(body: BranchBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    doc = {"id": str(uuid.uuid4()), "name": body.name.strip(), "code": (body.code or "").strip()}
+    await db.branches.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.put("/branches/{bid}")
+async def update_branch(bid: str, body: BranchBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.branches.update_one({"id": bid}, {"$set": {"name": body.name.strip(), "code": (body.code or "").strip()}})
+    await db.users.update_many({"branch_id": bid}, {"$set": {"branch_name": body.name.strip()}})
+    return await db.branches.find_one({"id": bid}, {"_id": 0})
+
+@api.delete("/branches/{bid}")
+async def delete_branch(bid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    assigned = await db.users.count_documents({"branch_id": bid})
+    if assigned:
+        raise HTTPException(status_code=400, detail=f"Tidak bisa dihapus: masih ada {assigned} user di cabang ini")
+    await db.branches.delete_one({"id": bid})
+    await db.branch_stock.delete_many({"branch_id": bid})
+    return {"ok": True}
+
+class UserCreateBody(BaseModel):
+    email: str
+    password: str
+    name: str
+    role: str
+    branch_id: Optional[str] = None
+
+class UserUpdateBody(BaseModel):
+    name: Optional[str] = None
+    role: Optional[str] = None
+    branch_id: Optional[str] = None
+    password: Optional[str] = None
+
+def clean_user(u: dict) -> dict:
+    return {"id": str(u["_id"]), "email": u["email"], "name": u["name"], "role": u["role"], "branch_id": u.get("branch_id"), "branch_name": u.get("branch_name")}
+
+async def branch_name_of(bid: Optional[str]) -> Optional[str]:
+    if not bid:
+        return None
+    b = await db.branches.find_one({"id": bid})
+    return b["name"] if b else None
+
+@api.get("/users")
+async def list_users(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    docs = await db.users.find({}).sort("role", 1).to_list(500)
+    return [clean_user(u) for u in docs]
+
+@api.post("/users")
+async def create_user(body: UserCreateBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if body.role not in ("warehouse_admin", "branch_staff"):
+        raise HTTPException(status_code=400, detail="Role hanya boleh Admin Gudang atau Staff Cabang")
+    email = body.email.strip().lower()
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(status_code=400, detail="Email sudah dipakai")
+    if not body.password or len(body.password) < 4:
+        raise HTTPException(status_code=400, detail="Password minimal 4 karakter")
+    branch_id = None
+    branch_name = None
+    if body.role == "branch_staff":
+        if not body.branch_id:
+            raise HTTPException(status_code=400, detail="Staff cabang wajib ditugaskan ke cabang")
+        branch_name = await branch_name_of(body.branch_id)
+        if not branch_name:
+            raise HTTPException(status_code=400, detail="Cabang tidak ditemukan")
+        branch_id = body.branch_id
+    doc = {"email": email, "password_hash": hash_password(body.password), "name": body.name.strip(), "role": body.role, "branch_id": branch_id, "branch_name": branch_name, "created_at": now_iso()}
+    res = await db.users.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return clean_user(doc)
+
+@api.put("/users/{uid}")
+async def update_user(uid: str, body: UserUpdateBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    target = await db.users.find_one({"_id": ObjectId(uid)})
+    if not target:
+        raise HTTPException(status_code=404, detail="User tidak ditemukan")
+    if target.get("role") == "owner":
+        raise HTTPException(status_code=400, detail="Akun Owner tidak bisa diubah dari sini")
+    upd = {}
+    if body.name is not None:
+        upd["name"] = body.name.strip()
+    role = body.role or target["role"]
+    if body.role is not None:
+        if body.role not in ("warehouse_admin", "branch_staff"):
+            raise HTTPException(status_code=400, detail="Role tidak valid")
+        upd["role"] = body.role
+    if role == "branch_staff":
+        bid = body.branch_id if body.branch_id is not None else target.get("branch_id")
+        bname = await branch_name_of(bid)
+        if not bname:
+            raise HTTPException(status_code=400, detail="Staff cabang wajib ditugaskan ke cabang yang valid")
+        upd["branch_id"] = bid
+        upd["branch_name"] = bname
+    else:
+        upd["branch_id"] = None
+        upd["branch_name"] = None
+    if body.password:
+        if len(body.password) < 4:
+            raise HTTPException(status_code=400, detail="Password minimal 4 karakter")
+        upd["password_hash"] = hash_password(body.password)
+    await db.users.update_one({"_id": ObjectId(uid)}, {"$set": upd})
+    return clean_user(await db.users.find_one({"_id": ObjectId(uid)}))
+
+@api.delete("/users/{uid}")
+async def delete_user(uid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if uid == user["id"]:
+        raise HTTPException(status_code=400, detail="Tidak bisa menghapus akun sendiri")
+    target = await db.users.find_one({"_id": ObjectId(uid)})
+    if not target:
+        raise HTTPException(status_code=404, detail="User tidak ditemukan")
+    if target.get("role") == "owner":
+        raise HTTPException(status_code=400, detail="Akun Owner tidak bisa dihapus")
+    await db.users.delete_one({"_id": ObjectId(uid)})
+    return {"ok": True}
+
 # ---------------- Products ----------------
 @api.get("/products")
 async def list_products(include_inactive: bool = False, user: dict = Depends(get_current_user)):
