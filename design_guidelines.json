@@ -1,0 +1,100 @@
+{
+  "theme": "Light theme",
+  "style": "Terang & bersih (clean, profesional)",
+  "language": "Indonesian",
+  "typography": {
+    "headings": "Manrope",
+    "body": "Inter",
+    "notes": "Do not use Inter for headings. Use tight letter spacing (tracking-tight) for large headings > 32px. Use uppercase with wide spacing (tracking-[0.2em]) for overlines/labels. Use leading-none for headings, leading-relaxed for body. Headings must feel authoritative but clean."
+  },
+  "colors": {
+    "archetype": "Swiss & High-Contrast (Authority, Clarity, Truth) adapted for a clean, light Dashboard.",
+    "palette": {
+      "background": "#FFFFFF",
+      "surface": "#F8FAFC",
+      "border": "#E2E8F0",
+      "primary": "#2563EB",
+      "primary_hover": "#1D4ED8",
+      "text": "#0F172A",
+      "text_muted": "#64748B",
+      "success": "#16A34A",
+      "success_bg": "#DCFCE7",
+      "warning": "#CA8A04",
+      "warning_bg": "#FEF9C3",
+      "danger": "#DC2626",
+      "danger_bg": "#FEE2E2"
+    },
+    "notes": "Use strict monochrome palette with crisp blue/red/green for functional states (status badges for Refill handover process). Never use pure #000000, always tint with blue (e.g., slate-900)."
+  },
+  "visual_enhancers": {
+    "surfaces": "Flat Solid backgrounds with 1px border. No shadows for cards by default. Add shadow-sm and -translate-y-[1px] on hover for interactive elements.",
+    "borders": "Max 8px border radius (rounded-md). Strict grid layout with crisp 1px borders.",
+    "animations": "Micro-interactions on hover. Staggered list entrances. Fast, snappy transitions (0.15s ease).",
+    "glassmorphism": "Avoid glassmorphism for this data-heavy warehouse app to maintain clarity."
+  },
+  "components": {
+    "dashboard_cards": "Flat background, 1px border-border, no shadow. Hover: slight lift, subtle shadow.",
+    "tables": "Dense, crisp borders. Left alignment for text, right alignment for numbers (stock quantities). Sticky headers for the 130+ SKU list to allow easy scrolling.",
+    "forms": "Multi-SKU inputs must be tabular or highly compact to allow staff to request 2-3 SKUs efficiently. Use Shadcn inputs with clear focus states.",
+    "navigation": "Sidebar for desktop, hamburger for mobile. Sidebar should have a clean, light background (slate-50) with strong visual indicators for the active page.",
+    "status_badges": "Use distinct, pill-shaped badges for the Refill Handover process (e.g., Request, Approved, Handover, Confirmed)."
+  },
+  "grids": {
+    "bento_grid": "Base grid-cols-1 md:grid-cols-3 lg:grid-cols-4. Tight gap (gap-4 or gap-6). Use full width for data tables (col-span-full)."
+  },
+  "layouts": {
+    "spacing": "Generous spacing around containers (p-6 or p-8), but dense spacing within tables and forms to optimize for data entry.",
+    "alignment": "Left-align forms and dense content. Never center-align tabular data."
+  },
+  "motion": {
+    "hover_states": "Required on all interactive elements. Explicit hover text colors.",
+    "transitions": "Specific properties only. Do NOT use 'transition: all'. Use 'transition-colors' or 'transition-transform'.",
+    "accessibility": "Respect prefers-reduced-motion."
+  },
+  "accessibility": {
+    "contrast": "Text below 18px minimum 4.5:1 ratio. Large text minimum 3:1.",
+    "focus": "Clear focus rings (e.g., focus:ring-2 focus:ring-primary focus:outline-none).",
+    "data_testid": "All interactive elements MUST have data-testid (kebab-case, role-based, e.g., 'refill-submit-button')."
+  },
+  "media": {
+    "icons": "Phosphor Icons (@phosphor-icons/react) for dense data clarity.",
+    "images": [
+      {
+        "url": "https://images.unsplash.com/photo-1772300704502-410f0fbd43bb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzV8MHwxfHNlYXJjaHw0fHxtb2Rlcm4lMjB3YXJlaG91c2UlMjBpbnRlcmlvciUyMGNsZWFuJTIwYnJpZ2h0fGVufDB8fHx8MTc4NjIxNzE2OHww&ixlib=rb-4.1.0&q=85",
+        "description": "Spacious empty modern warehouse interior with polished concrete floor",
+        "category": "login_background",
+        "placement": "Login page half-screen background image"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1656543802898-41c8c46683a7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwY2FyZGJvYXJkJTIwYm94ZXMlMjBsb2dpc3RpY3N8ZW58MHx8fHwxNzg2MjE3MTY4fDA&ixlib=rb-4.1.0&q=85",
+        "description": "Minimalist cardboard box",
+        "category": "empty_state",
+        "placement": "Empty state illustration for missing inventory or search results"
+      }
+    ]
+  },
+  "3d_libraries": {
+    "notes": "Not recommended for this internal data-heavy application. Focus on crisp 2D layouts."
+  },
+  "instructions_to_main_agent": [
+    "Prioritize data clarity and dense table layouts for the 130+ SKU list, ordered alphabetically.",
+    "Ensure 'Stok Gudang', 'Stok Cabang', and 'Refill Request' tables are highly legible and responsive.",
+    "Implement Role-Based Access Control (RBAC) in the UI: Admin can view all branches, Staff can only view their own branch.",
+    "Design files MUST use the .js extension (React JS without TS) since the environment is standard JS.",
+    "Implement 'data-testid' for all inputs and buttons to support automated testing.",
+    "Use Phosphor Icons for sidebars, actions, and status indicators.",
+    "Implement the handover flow clearly with distinct status badges (Pending, Approved, Handover, Confirmed) to easily monitor 'pergerakan barang'.",
+    "Calculate 'Sold' (Terjual) correctly in the UI or prepare the layout to show the formula: Sold = Stok Awal + Total Refill - Sisa Stok Akhir.",
+    "Do not center-align the app container. Left align tables and forms to respect natural reading patterns."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Avoid generic 'AI slop'. Use layered design elements with z-index to create depth.",
+    "NEVER use emojis as icons. Use Phosphor Icons (@phosphor-icons/react).",
+    "Do NOT apply 'transition: all'. Explicitly define what transitions (e.g., color, transform).",
+    "Do NOT add text-align: center to the root App container.",
+    "Use 2-3x more spacing for structural layout gaps, but keep tables dense and practical.",
+    "Buttons must have specific hover and interaction states, with text color explicitly set on hover.",
+    "Use Sonner for toast notifications.",
+    "Never use completely transparent backgrounds under text. Always use solid colors or glassmorphism (though solid is preferred here)."
+  ]
+}
