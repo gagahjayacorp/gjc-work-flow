@@ -100,6 +100,8 @@ class ProductBody(BaseModel):
     category: Optional[str] = "Umum"
     unit: Optional[str] = "pcs"
     price: float = 0
+    cost_price: float = 0
+    min_stock: int = 0
     active: bool = True
 
 class InboundItem(BaseModel):
@@ -417,18 +419,23 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     items = []
     total_sold = 0
     total_omzet = 0.0
+    total_hpp = 0.0
     for ci in body.items:
         p = prods.get(ci.product_id, {})
         price = p.get("price", 0)
+        cost = p.get("cost_price", 0)
         current = stock_rows.get(ci.product_id, 0)
         ref = refilled.get(ci.product_id, 0)
         opening = current - ref
         sold = current - ci.closing_qty
         omzet = sold * price
-        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "opening": opening, "refilled": ref, "closing": ci.closing_qty, "sold": sold, "omzet": omzet})
+        hpp = sold * cost
+        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp})
         total_sold += sold
         total_omzet += omzet
+        total_hpp += hpp
         await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
+    total_gross = total_omzet - total_hpp
     cash = body.total_cash or 0
     qris = body.total_qris or 0
     b25 = body.bundling_25 or 0
@@ -437,14 +444,15 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     disc = b25 * 1000 + b29 * 1000 + partai
     ops = body.operational_cost or 0
     money_in = cash + qris + disc + ops
-    profit = total_omzet - disc - ops
+    net_profit = total_gross - disc - ops
     selisih = money_in - total_omzet
     doc = {"id": str(uuid.uuid4()), "branch_id": branch_id, "branch_name": user.get("branch_name"), "date": d,
            "items": items, "total_sold": total_sold, "total_omzet": total_omzet,
+           "total_hpp": total_hpp, "total_gross_profit": total_gross,
            "total_cash": cash, "total_qris": qris,
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
            "discount": disc, "operational_cost": ops,
-           "profit": profit, "selisih": selisih,
+           "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
            "created_by": user["name"], "created_at": now_iso()}
     await db.closings.insert_one(doc)
     doc.pop("_id", None)
@@ -460,24 +468,32 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
     qty_map = {i.product_id: i.closing_qty for i in (body.items or [])}
     total_sold = 0
     total_omzet = 0.0
+    total_hpp = 0.0
     for it in c["items"]:
         if it["product_id"] in qty_map:
             it["closing"] = qty_map[it["product_id"]]
         price = it.get("price", prods.get(it["product_id"], {}).get("price", 0))
+        cost = it.get("cost", prods.get(it["product_id"], {}).get("cost_price", 0))
+        it["cost"] = cost
         it["sold"] = it.get("opening", 0) + it.get("refilled", 0) - it["closing"]
         it["omzet"] = it["sold"] * price
+        it["hpp"] = it["sold"] * cost
+        it["gross_profit"] = it["omzet"] - it["hpp"]
         total_sold += it["sold"]
         total_omzet += it["omzet"]
+        total_hpp += it["hpp"]
+    total_gross = total_omzet - total_hpp
     cash = body.total_cash if body.total_cash is not None else c.get("total_cash", 0)
     qris = body.total_qris if body.total_qris is not None else c.get("total_qris", 0)
     disc = body.discount if body.discount is not None else c.get("discount", 0)
     ops = body.operational_cost if body.operational_cost is not None else c.get("operational_cost", 0)
     money_in = cash + qris + disc + ops
-    profit = total_omzet - disc - ops
+    net_profit = total_gross - disc - ops
     selisih = money_in - total_omzet
     upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": total_omzet,
+           "total_hpp": total_hpp, "total_gross_profit": total_gross,
            "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops,
-           "profit": profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
+           "profit": net_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
     await db.closings.update_one({"id": cid}, {"$set": upd})
     return await db.closings.find_one({"id": cid}, {"_id": 0})
 
@@ -504,10 +520,24 @@ async def import_products(file: UploadFile = File(...), user: dict = Depends(get
         return None
 
     name_col = find_col("nama produk", "nama", "name", "product", "produk")
+    sku_col = find_col("sku", "kode sku", "kode")
+    unit_col = find_col("satuan", "unit", "uom")
+    cost_col = find_col("harga beli", "harga_beli", "hargabeli", "cost", "modal", "hpp")
     price_col = find_col("harga jual", "harga", "price", "harga_jual", "hargajual")
+    min_col = find_col("stok minimum", "stok min", "min stock", "minimum", "min_stock", "stok_minimum")
     cat_col = find_col("kategori", "category", "kategori produk")
     if not name_col:
         raise HTTPException(status_code=400, detail="Kolom 'Nama Produk' tidak ditemukan di file")
+
+    def num(row, col):
+        try:
+            return float(row[col]) if col is not None and not pd.isna(row[col]) else 0
+        except Exception:
+            return 0
+
+    def txt(row, col, default=""):
+        return str(row[col]).strip() if col is not None and not pd.isna(row[col]) else default
+
     created = updated = skipped = 0
     for _, row in df.iterrows():
         raw = row[name_col]
@@ -515,18 +545,21 @@ async def import_products(file: UploadFile = File(...), user: dict = Depends(get
         if not nm or nm.lower() == "nan":
             skipped += 1
             continue
-        try:
-            price = float(row[price_col]) if price_col is not None and not pd.isna(row[price_col]) else 0
-        except Exception:
-            price = 0
-        cat = str(row[cat_col]).strip() if cat_col is not None and not pd.isna(row[cat_col]) else "Umum"
-        cat = cat or "Umum"
+        price = num(row, price_col)
+        cost = num(row, cost_col)
+        minstk = int(num(row, min_col))
+        unit = txt(row, unit_col, "pcs") or "pcs"
+        sku = txt(row, sku_col, "")
+        cat = txt(row, cat_col, "Umum") or "Umum"
+        fields = {"price": price, "cost_price": cost, "min_stock": minstk, "unit": unit, "category": cat, "active": True}
+        if sku:
+            fields["sku_code"] = sku
         existing = await db.products.find_one({"name": nm})
         if existing:
-            await db.products.update_one({"name": nm}, {"$set": {"price": price, "category": cat, "active": True}})
+            await db.products.update_one({"name": nm}, {"$set": fields})
             updated += 1
         else:
-            await db.products.insert_one({"id": str(uuid.uuid4()), "name": nm, "category": cat, "sku_code": "", "unit": "pcs", "price": price, "active": True, "created_at": now_iso()})
+            await db.products.insert_one({"id": str(uuid.uuid4()), "name": nm, "sku_code": sku, **fields, "created_at": now_iso()})
             created += 1
     return {"created": created, "updated": updated, "skipped": skipped, "total_rows": int(len(df))}
 
@@ -563,15 +596,16 @@ async def dashboard(user: dict = Depends(get_current_user)):
         sold_today = omzet_today = profit_today = 0
         async for c in db.closings.find({"branch_id": bid, "date": today_str()}):
             sold_today += c.get("total_sold", 0); omzet_today += c.get("total_omzet", 0); profit_today += c.get("profit", 0)
-        return {"role": role, "total_skus": total_skus, "branch_total": br_total, "pending_refills": pending, "to_receive": to_receive, "sold_today": sold_today, "omzet_today": omzet_today, "profit_today": profit_today}
+        return {"role": role, "total_skus": total_skus, "branch_total": br_total, "pending_refills": pending, "to_receive": to_receive, "sold_today": sold_today}
 
     # owner / warehouse_admin (whole business)
     wh_rows = await db.warehouse_stock.find({}).to_list(2000)
     wh_total = sum(r.get("qty", 0) for r in wh_rows)
     pending = await db.refills.count_documents({"status": "pending"})
     shipping = await db.refills.count_documents({"status": {"$in": ["shipped", "disputed"]}})
-    low = len([r for r in wh_rows if r.get("qty", 0) <= 5])
-    sold_today = omzet_today = profit_today = selisih_today = 0
+    pm = await product_map()
+    low = len([r for r in wh_rows if r.get("qty", 0) <= pm.get(r["product_id"], {}).get("min_stock", 5)])
+    sold_today = omzet_today = profit_today = selisih_today = gross_today = 0
     branches = await db.branches.find({}, {"_id": 0}).sort("name", 1).to_list(100)
     branch_stats = []
     stock_by_branch = {}
@@ -580,24 +614,101 @@ async def dashboard(user: dict = Depends(get_current_user)):
     today_close = {}
     async for c in db.closings.find({"date": today_str()}):
         b = c["branch_id"]
-        agg = today_close.setdefault(b, {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "closed": False})
-        agg["sold"] += c.get("total_sold", 0); agg["omzet"] += c.get("total_omzet", 0); agg["profit"] += c.get("profit", 0); agg["selisih"] += c.get("selisih", 0); agg["closed"] = True
+        agg = today_close.setdefault(b, {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "gross": 0, "closed": False})
+        agg["sold"] += c.get("total_sold", 0); agg["omzet"] += c.get("total_omzet", 0); agg["profit"] += c.get("profit", 0); agg["selisih"] += c.get("selisih", 0); agg["gross"] += c.get("total_gross_profit", 0); agg["closed"] = True
     for b in branches:
-        agg = today_close.get(b["id"], {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "closed": False})
+        agg = today_close.get(b["id"], {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "gross": 0, "closed": False})
         pend_ship = await db.refills.count_documents({"branch_id": b["id"], "status": {"$in": ["pending", "shipped", "disputed"]}})
         branch_stats.append({"branch_id": b["id"], "name": b["name"], "stock": stock_by_branch.get(b["id"], 0),
-                             "sold": agg["sold"], "omzet": agg["omzet"], "profit": agg["profit"], "selisih": agg["selisih"], "closed": agg["closed"], "active_refills": pend_ship})
-        sold_today += agg["sold"]; omzet_today += agg["omzet"]; profit_today += agg["profit"]; selisih_today += agg["selisih"]
+                             "sold": agg["sold"], "omzet": agg["omzet"], "profit": agg["profit"], "gross": agg["gross"], "selisih": agg["selisih"], "closed": agg["closed"], "active_refills": pend_ship})
+        sold_today += agg["sold"]; omzet_today += agg["omzet"]; profit_today += agg["profit"]; selisih_today += agg["selisih"]; gross_today += agg["gross"]
     if role != "owner":
         # admin gudang: tanpa data keuangan/closing cabang
         for b in branch_stats:
-            for k in ("sold", "omzet", "profit", "selisih", "closed"):
+            for k in ("sold", "omzet", "profit", "gross", "selisih", "closed"):
                 b.pop(k, None)
         return {"role": role, "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending,
                 "in_transit": shipping, "low_stock": low, "branches": branch_stats}
     return {"role": role, "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending,
             "in_transit": shipping, "low_stock": low, "sold_today": sold_today, "omzet_today": omzet_today,
-            "profit_today": profit_today, "selisih_today": selisih_today, "branches": branch_stats}
+            "gross_today": gross_today, "profit_today": profit_today, "selisih_today": selisih_today, "branches": branch_stats}
+
+# ---------------- OPEX & Reports ----------------
+class OpexBody(BaseModel):
+    date: Optional[str] = None
+    description: str
+    amount: float
+
+@api.post("/opex")
+async def create_opex(body: OpexBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "description": body.description, "amount": body.amount, "created_by": user["name"], "created_at": now_iso()}
+    await db.opex.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/opex")
+async def list_opex(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    q = {}
+    if month:
+        q["date"] = {"$regex": f"^{month}"}
+    return await db.opex.find(q, {"_id": 0}).sort("date", -1).to_list(2000)
+
+@api.delete("/opex/{oid}")
+async def delete_opex(oid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.opex.delete_one({"id": oid})
+    return {"ok": True}
+
+@api.get("/reports/profit-summary")
+async def profit_summary(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    today = date.today()
+    week_start = (today - timedelta(days=6)).isoformat()
+    month_prefix = today.strftime("%Y-%m")
+
+    async def agg(cond):
+        gross = disc = ops = omzet = selisih = 0.0
+        async for c in db.closings.find(cond):
+            gross += c.get("total_gross_profit", 0); disc += c.get("discount", 0); ops += c.get("operational_cost", 0); omzet += c.get("total_omzet", 0); selisih += c.get("selisih", 0)
+        return gross, disc, ops, omzet, selisih
+
+    async def opex_sum(cond):
+        s = 0.0
+        async for o in db.opex.find(cond):
+            s += o.get("amount", 0)
+        return s
+
+    async def pack(dcond):
+        gross, disc, ops, omzet, selisih = await agg(dcond)
+        opx = await opex_sum(dcond)
+        return {"omzet": omzet, "gross_profit": gross, "discount": disc, "operational": ops, "opex": opx, "net_profit": gross - disc - ops - opx, "selisih": selisih}
+
+    return {
+        "daily": await pack({"date": today.isoformat()}),
+        "weekly": await pack({"date": {"$gte": week_start}}),
+        "monthly": await pack({"date": {"$regex": f"^{month_prefix}"}}),
+    }
+
+@api.get("/reports/trend")
+async def trend(days: int = 14, branch_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    today = date.today()
+    start = today - timedelta(days=days - 1)
+    cond = {"date": {"$gte": start.isoformat()}}
+    if branch_id:
+        cond["branch_id"] = branch_id
+    buckets = {}
+    async for c in db.closings.find(cond):
+        d = c["date"]
+        bkt = buckets.setdefault(d, {"date": d, "omzet": 0, "gross_profit": 0, "net_profit": 0, "selisih": 0})
+        bkt["omzet"] += c.get("total_omzet", 0); bkt["gross_profit"] += c.get("total_gross_profit", 0); bkt["net_profit"] += c.get("profit", 0); bkt["selisih"] += c.get("selisih", 0)
+    out = []
+    for i in range(days):
+        d = (start + timedelta(days=i)).isoformat()
+        out.append(buckets.get(d, {"date": d, "omzet": 0, "gross_profit": 0, "net_profit": 0, "selisih": 0}))
+    return out
 
 # ---------------- Seed ----------------
 CATALOG = [
@@ -627,10 +738,10 @@ async def seed():
         for i in range(1, 6):
             await db.branches.insert_one({"id": f"branch-{i}", "name": f"Cabang {i}", "code": f"CB{i}"})
     sample = await db.products.find_one({})
-    if sample is None or "price" not in sample:
+    if sample is None or "cost_price" not in sample:
         await db.products.delete_many({})
         for name, cat, price in CATALOG:
-            await db.products.insert_one({"id": str(uuid.uuid4()), "name": name, "category": cat, "sku_code": "", "unit": "pcs", "price": price, "active": True, "created_at": now_iso()})
+            await db.products.insert_one({"id": str(uuid.uuid4()), "name": name, "category": cat, "sku_code": "", "unit": "pcs", "price": price, "cost_price": int(price * 0.7), "min_stock": 5, "active": True, "created_at": now_iso()})
     # users
     async def ensure_user(email, pw, name, role, branch_id=None, branch_name=None):
         existing = await db.users.find_one({"email": email})

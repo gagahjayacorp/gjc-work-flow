@@ -82,7 +82,7 @@ export default function Closing() {
           <div className="bg-white border border-border rounded-md overflow-x-auto max-h-[55vh] overflow-y-auto">
             <table className="w-full text-sm min-w-[560px]">
               <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider sticky top-0">
-                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th><th className="text-right px-3 py-3 w-28">Omzet</th></tr>
+                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th></tr>
               </thead>
               <tbody>
                 {rows.map((p) => {
@@ -96,7 +96,6 @@ export default function Closing() {
                       <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{sys}</td>
                       <td className="px-3 py-2 text-right"><input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
                       <td className={`px-3 py-2 text-right font-head font-bold tabular-nums ${sold > 0 ? "text-green-700" : sold < 0 ? "text-red-600" : "text-muted-foreground"}`}>{sold ?? "-"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{has ? rp(sold * p.price) : "-"}</td>
                     </tr>
                   );
                 })}
@@ -118,14 +117,12 @@ export default function Closing() {
               <div className="text-xs text-muted-foreground bg-slate-50 rounded px-3 py-2" data-testid="total-diskon">Total Diskon: <b className="text-slate-900">{rp(totalDiscount)}</b> <span className="text-[11px]">= Bundling 25k {rp((Number(bundle25) || 0) * 1000)} + Bundling 29k {rp((Number(bundle29) || 0) * 1000)} + Partai {rp(Number(partai) || 0)}</span></div>
             </div>
             <div className="bg-primary text-white rounded-md p-5 flex flex-col justify-between">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><div className="text-white/70 text-xs uppercase tracking-wider">Total Terjual</div><div className="font-head text-2xl font-extrabold">{totals.sold}</div></div>
-                <div><div className="text-white/70 text-xs uppercase tracking-wider">Omzet</div><div className="font-head text-2xl font-extrabold">{rp(totals.omzet)}</div></div>
-                <div><div className="text-white/70 text-xs uppercase tracking-wider">Uang Masuk</div><div className="font-head text-lg font-extrabold">{rp(moneyIn)}</div></div>
-                <div data-testid="selisih-preview"><div className="text-white/70 text-xs uppercase tracking-wider">Selisih</div><div className={`font-head text-lg font-extrabold ${selisih === 0 ? "" : "text-yellow-300"}`}>{rp(selisih)}</div></div>
+              <div>
+                <div className="text-white/70 text-xs uppercase tracking-wider">Total Barang Terjual (qty)</div>
+                <div className="font-head text-4xl font-extrabold" data-testid="closing-total-terjual">{totals.sold}</div>
+                <div className="text-white/70 text-xs mt-2">Isi sisa stok, setoran &amp; diskon, lalu simpan. Rincian keuangan &amp; profit hanya bisa dilihat Owner.</div>
               </div>
-              <div className="mt-4 pt-4 border-t border-white/20 flex items-end justify-between">
-                <div><div className="text-white/70 text-xs uppercase tracking-wider">Estimasi Profit</div><div className="font-head text-3xl font-extrabold">{rp(profit)}</div></div>
+              <div className="mt-4 pt-4 border-t border-white/20 flex justify-end">
                 <button data-testid="submit-closing-btn" onClick={submit} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors">Simpan Closing</button>
               </div>
             </div>

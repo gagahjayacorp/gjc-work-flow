@@ -41,6 +41,17 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Riwayat RBAC: branch_staff hanya lihat daftar tanggal closing terkirim (tanpa angka keuangan/profit; backend strip di GET /api/closings). warehouse_admin diblok dari /api/closings (403) & dashboard tanpa data keuangan/closing cabang (hanya stok + refill aktif). owner full.
 - Diskon closing 3 kolom: Bundling 25k (paket×1000), Bundling 29k (paket×1000), Diskon Partai (nominal). Total diskon = jumlah ketiganya, jadi pengurang omzet (discount). Breakdown disimpan (bundling_25, bundling_29, diskon_partai).
 
+## Implemented (2026-08-08 — update 4)
+- Admin Gudang dashboard khusus: nav dibatasi (Dashboard, Refill/Serah Terima, Stok Gudang, Barang Masuk, Produk). Tanpa Stok Cabang/keuangan; /api/closings 403; dashboard cabang cuma stok + refill aktif. Akun demo: gudang@gagahjaya.com/gudang123.
+- Privasi Cabang: 'Estimasi Profit' + Omzet/Selisih/kolom Omzet dihapus dari form & dashboard Staff. Staff hanya lihat qty terjual + form input.
+- Import SKU kolom lengkap: SKU, NAMA PRODUK, SATUAN, HARGA BELI, HARGA JUAL, STOK MINIMUM (+Kategori opsional). Produk kini punya cost_price & min_stock.
+- Gross Profit = (terjual×harga jual) − (terjual×harga beli), dihitung otomatis per item & total di closing.
+- OPEX Owner: halaman Biaya Operasional (input gaji/biaya + keterangan + tanggal), /api/opex CRUD.
+- Net Profit Harian/Mingguan/Bulanan = Gross − Diskon − Operasional(closing) − OPEX. Ditampilkan di dashboard Owner (/api/reports/profit-summary).
+- Grafik tren 14 hari (Omzet, Profit, Selisih) per cabang (recharts) + selector cabang (/api/reports/trend).
+- Low stock pakai min_stock per produk. Semua terverifikasi via curl (gross 18000, net turun setelah OPEX, import 6 kolom, admin 403).
+- Catatan interpretasi: Admin Gudang tetap punya akses Stok Gudang & Produk karena diperlukan untuk kelola barang masuk & pengiriman (bukan data keuangan).
+
 ## Backlog / Next
 - P1: Notifikasi realtime saat ada refill request / barang sampai.
 - P1: Import massal SKU via Excel/CSV (130+ produk).

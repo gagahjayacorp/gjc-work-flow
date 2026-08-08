@@ -15,6 +15,7 @@ import Refills from "@/pages/Refills";
 import RefillDetail from "@/pages/RefillDetail";
 import Closing from "@/pages/Closing";
 import ProfitReport from "@/pages/ProfitReport";
+import OpexPage from "@/pages/OpexPage";
 
 const WH = ["owner", "warehouse_admin"];
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -36,10 +37,11 @@ function App() {
           <Route path="/refills" element={page(<Refills />, ALL)} />
           <Route path="/refills/:id" element={page(<RefillDetail />, ALL)} />
           <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
-          <Route path="/branch-stock" element={page(<BranchStock />, ALL)} />
+          <Route path="/branch-stock" element={page(<BranchStock />, ["owner", "branch_staff"])} />
           <Route path="/warehouse" element={page(<WarehouseStock />, WH)} />
           <Route path="/inbound" element={page(<Inbound />, WH)} />
           <Route path="/products" element={page(<Products />, WH)} />
+          <Route path="/opex" element={page(<OpexPage />, ["owner"])} />
           <Route path="/profit" element={page(<ProfitReport />, ["owner"])} />
         </Routes>
       </BrowserRouter>
