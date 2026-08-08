@@ -1,55 +1,44 @@
-import { useEffect } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import { AuthProvider } from "@/context/AuthContext";
+import ProtectedRoute from "@/components/ProtectedRoute";
+import Layout from "@/components/Layout";
+import { Toaster } from "sonner";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import Login from "@/pages/Login";
+import Dashboard from "@/pages/Dashboard";
+import Products from "@/pages/Products";
+import WarehouseStock from "@/pages/WarehouseStock";
+import Inbound from "@/pages/Inbound";
+import BranchStock from "@/pages/BranchStock";
+import Refills from "@/pages/Refills";
+import RefillDetail from "@/pages/RefillDetail";
+import Closing from "@/pages/Closing";
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+const page = (el, adminOnly) => (
+  <ProtectedRoute adminOnly={adminOnly}>
+    <Layout>{el}</Layout>
+  </ProtectedRoute>
+);
 
 function App() {
   return (
-    <div className="App">
+    <AuthProvider>
+      <Toaster position="top-right" richColors />
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={page(<Dashboard />)} />
+          <Route path="/refills" element={page(<Refills />)} />
+          <Route path="/refills/:id" element={page(<RefillDetail />)} />
+          <Route path="/closing" element={page(<Closing />)} />
+          <Route path="/branch-stock" element={page(<BranchStock />)} />
+          <Route path="/warehouse" element={page(<WarehouseStock />, true)} />
+          <Route path="/inbound" element={page(<Inbound />, true)} />
+          <Route path="/products" element={page(<Products />, true)} />
         </Routes>
       </BrowserRouter>
-    </div>
+    </AuthProvider>
   );
 }
 

@@ -1,0 +1,40 @@
+{
+  "summary": "E2E tested Gagah Jaya (StokFlow) inventory app. Backend: 16/17 pytest passed covering auth, RBAC (staff cannot access other branches / admin endpoints), inbound -> warehouse stock, full refill handover (pending -> shipped -> completed) with stock conservation verified (no movement at ship, correct movement on confirm), dispute -> re-adjust -> re-ship -> confirm loop, and closing calculation (opening = current - refilled_today, sold = current - closing, branch_stock set to closing). Frontend: login for admin & staff works via preview URL (httpOnly cookies + credentials), RBAC nav visibility correct (admin sees Stok Gudang/Barang Masuk/Produk but NOT Closing; staff sees Closing but NOT admin items), refill creation UI end-to-end works (submit -> success toast -> new refill card appears in Menunggu Gudang state).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/products", "issue": "Sort is case-sensitive (MongoDB .sort('name',1) uses ASCII order so uppercase 'T' < lowercase 't'). New products with lowercase names appear AFTER all Title Case ones, breaking true alphabetical UX. Consider adding a normalized name_lower field or using a collation with strength=2."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Minor) Fix products alphabetical sort to be case-insensitive so lowercase names interleave with Title Case. E.g. use MongoDB collation({locale:'en',strength:2}) on the sort or store name_lower for sorting."
+  ],
+  "critical_code_review_comments": [
+    "server.py is a single 484-line file; acceptable for MVP but consider splitting routers (auth/products/refills/closings) as it grows.",
+    "CORS allow_origins uses FRONTEND_URL from env (good) - working fine with credentials from preview URL.",
+    "seed() correctly updates admin password_hash if env password changed (idempotent).",
+    "bcrypt hash format $2b$ confirmed via login working.",
+    "All mongo _id properly excluded via projection {\"_id\": 0} or explicit pop.",
+    "No brute-force lockout implemented (not requested, but a future consideration).",
+    "Refill dispute path does not persist admin's re-adjusted note history entry for 'shipped' after dispute distinctly from initial shipped - minor, history array still records both shipping actions."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (new)"
+  ],
+  "success_rate": {"backend": "94% (16/17)", "frontend": "100% of tested flows"},
+  "test_credentials": "Admin: gagahjayacorp@gmail.com/gudang123; Staff: cabang1..5@gagahjaya.com/cabang123 (per /app/memory/test_credentials.md)",
+  "seed_data_creation": "Backend tests created inbounds, refills (pending/shipped/completed/disputed) and a closing on branch-1 & branch-2 via API. Warehouse & branch-1 stocks now have leftover qty from tests. Also created a UI-driven pending refill for branch-2.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 17 pytest tests pass EXCEPT test_admin_create_product's alphabetical assertion because Mongo sort is case-sensitive. The test creates a product with 'TEST_' prefix (uppercase T sorts before lowercase 'a' in seed? actually after 'Z') - Mongo returns Title Case first then uppercase 'TEST_...' - assert names==sorted(names) fails on py sort which treats uppercase < lowercase. If sort behavior is 'expected as-is' for MVP, update assertion to sorted(names, key=str). Backend logic itself is correct.",
+  "rca of the issue": "Products alphabetical sort case-sensitivity RCA: server.py line 195 calls db.products.find(q, {'_id':0}).sort('name', 1). MongoDB default sort is byte-wise on UTF-8. Uppercase Latin letters (0x41-0x5A) sort before lowercase (0x61-0x7A). Mitigation: use collation({'locale':'en','strength':2}) or maintain a name_lower field."
+}
