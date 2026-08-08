@@ -13,6 +13,8 @@ export default function Closing() {
   const [cat, setCat] = useState("");
   const [discount, setDiscount] = useState("");
   const [operational, setOperational] = useState("");
+  const [cash, setCash] = useState("");
+  const [qris, setQris] = useState("");
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState("input");
 
@@ -39,14 +41,17 @@ export default function Closing() {
     return acc;
   }, { sold: 0, omzet: 0, count: 0 });
   const profit = totals.omzet - (Number(discount) || 0) - (Number(operational) || 0);
+  const moneyIn = (Number(cash) || 0) + (Number(qris) || 0) + (Number(discount) || 0) + (Number(operational) || 0);
+  const selisih = moneyIn - totals.omzet;
 
   const submit = async () => {
     const items = Object.entries(closing).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, closing_qty: Number(v) }));
     if (items.length === 0) return toast.error("Isi minimal 1 sisa stok");
+    if (cash === "" || qris === "" || discount === "" || operational === "") return toast.error("Total Cash, QRIS, Diskon & Operasional wajib diisi (isi 0 jika tidak ada)");
     try {
-      const r = await api.post("/closings", { items, discount: Number(discount) || 0, operational_cost: Number(operational) || 0 });
-      toast.success(`Closing tersimpan. Profit hari ini: ${rp(r.data.profit)}`);
-      setClosing({}); setDiscount(""); setOperational(""); loadHistory(); setTab("history");
+      const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, discount: Number(discount) || 0, operational_cost: Number(operational) || 0 });
+      toast.success(`Closing tersimpan. Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
+      setClosing({}); setDiscount(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");
     } catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -98,13 +103,20 @@ export default function Closing() {
 
           <div className="mt-4 grid md:grid-cols-2 gap-4">
             <div className="bg-white border border-border rounded-md p-4 space-y-3">
-              <div><label className="text-sm font-medium">Diskon Hari Ini (Rp)</label><input data-testid="discount-input" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-              <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              <h3 className="font-head font-bold text-sm">Setoran Uang Hari Ini</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div><label className="text-sm font-medium">Total Cash (Rp)</label><input data-testid="total-cash-input" type="number" min="0" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Total QRIS (Rp)</label><input data-testid="total-qris-input" type="number" min="0" value={qris} onChange={(e) => setQris(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Potongan Diskon (Rp)</label><input data-testid="discount-input" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              </div>
             </div>
             <div className="bg-primary text-white rounded-md p-5 flex flex-col justify-between">
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div><div className="text-white/70 text-xs uppercase tracking-wider">Total Terjual</div><div className="font-head text-2xl font-extrabold">{totals.sold}</div></div>
                 <div><div className="text-white/70 text-xs uppercase tracking-wider">Omzet</div><div className="font-head text-2xl font-extrabold">{rp(totals.omzet)}</div></div>
+                <div><div className="text-white/70 text-xs uppercase tracking-wider">Uang Masuk</div><div className="font-head text-lg font-extrabold">{rp(moneyIn)}</div></div>
+                <div data-testid="selisih-preview"><div className="text-white/70 text-xs uppercase tracking-wider">Selisih</div><div className={`font-head text-lg font-extrabold ${selisih === 0 ? "" : "text-yellow-300"}`}>{rp(selisih)}</div></div>
               </div>
               <div className="mt-4 pt-4 border-t border-white/20 flex items-end justify-between">
                 <div><div className="text-white/70 text-xs uppercase tracking-wider">Estimasi Profit</div><div className="font-head text-3xl font-extrabold">{rp(profit)}</div></div>
@@ -126,9 +138,10 @@ export default function Closing() {
                   <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Terjual</div><div className="font-head text-lg font-extrabold">{c.total_sold}</div></div>
                   <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Omzet</div><div className="font-head text-lg font-extrabold">{rp(c.total_omzet)}</div></div>
                   <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Profit</div><div className="font-head text-lg font-extrabold text-green-700">{rp(c.profit)}</div></div>
+                  <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Selisih</div><div className={`font-head text-lg font-extrabold ${(c.selisih || 0) === 0 ? "text-muted-foreground" : "text-amber-600"}`}>{rp(c.selisih)}</div></div>
                 </div>
               </div>
-              <div className="mt-3 text-xs text-muted-foreground">Diskon {rp(c.discount)} • Operasional {rp(c.operational_cost)}</div>
+              <div className="mt-3 text-xs text-muted-foreground">Cash {rp(c.total_cash)} • QRIS {rp(c.total_qris)} • Diskon {rp(c.discount)} • Operasional {rp(c.operational_cost)}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</div>
               <div className="mt-2 grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
                 {c.items.map((it, i) => (
                   <div key={i} className="text-xs bg-slate-50 rounded px-2 py-1.5 flex justify-between"><span className="truncate mr-2">{it.name}</span><span className="tabular-nums text-muted-foreground whitespace-nowrap">awal {it.opening} +{it.refilled} → {it.closing} = <b className="text-green-700">{it.sold}</b></span></div>

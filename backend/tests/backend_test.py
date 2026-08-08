@@ -322,3 +322,164 @@ class TestDashboard:
         r = requests.get(f"{API}/closings", headers=owner_h, params={"date": d})
         assert r.status_code == 200
         assert isinstance(r.json(), list)
+
+
+# ---------------- NEW FEATURES (iteration 3) ----------------
+
+# Feature 1 & 2: Import SKU from CSV (+ RBAC)
+class TestImportSKU:
+    def _csv(self, rows):
+        import io
+        buf = io.StringIO()
+        buf.write("Nama Produk,Harga Jual,Kategori\n")
+        for n, p, c in rows:
+            buf.write(f"{n},{p},{c}\n")
+        return buf.getvalue().encode("utf-8")
+
+    def test_owner_import_csv_creates_products(self, owner_h):
+        n1 = f"TEST_Import_{uuid.uuid4().hex[:6]}"
+        n2 = f"TEST_Import_{uuid.uuid4().hex[:6]}"
+        content = self._csv([(n1, 12345, "Snack"), (n2, 6789, "Minuman")])
+        r = requests.post(f"{API}/products/import", headers=owner_h,
+                          files={"file": ("test.csv", content, "text/csv")})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["created"] >= 2 or (body["created"] + body["updated"]) >= 2
+        # verify products appear in GET /api/products
+        lst = requests.get(f"{API}/products", headers=owner_h).json()
+        names = {p["name"]: p for p in lst}
+        assert n1 in names and n2 in names
+        assert names[n1]["price"] == 12345
+        assert names[n1]["category"] == "Snack"
+        assert names[n2]["price"] == 6789
+
+    def test_admin_gudang_can_import(self, admin_h):
+        n = f"TEST_Import_{uuid.uuid4().hex[:6]}"
+        content = self._csv([(n, 5000, "ATK")])
+        r = requests.post(f"{API}/products/import", headers=admin_h,
+                          files={"file": ("t.csv", content, "text/csv")})
+        assert r.status_code == 200
+
+    def test_branch_staff_forbidden(self, staff1_h):
+        content = self._csv([("TEST_NOPE", 1, "X")])
+        r = requests.post(f"{API}/products/import", headers=staff1_h,
+                          files={"file": ("t.csv", content, "text/csv")})
+        assert r.status_code == 403
+
+    def test_import_rejects_missing_name_column(self, owner_h):
+        content = b"Harga Jual,Kategori\n1000,Snack\n"
+        r = requests.post(f"{API}/products/import", headers=owner_h,
+                          files={"file": ("bad.csv", content, "text/csv")})
+        assert r.status_code == 400
+
+
+# Feature 3 & 4: Closing money fields & selisih calc
+class TestClosingSelisih:
+    def test_closing_selisih_and_profit_math(self, admin_h, staff1_h, two_products):
+        p1, _p2, price1, _ = two_products
+        # Ensure branch stock via refill
+        requests.post(f"{API}/inbounds", headers=admin_h, json={
+            "supplier": "TEST_SelisihSupp", "items": [{"product_id": p1, "qty": 200}]
+        })
+        rid = requests.post(f"{API}/refills", headers=staff1_h, json={
+            "items": [{"product_id": p1, "requested_qty": 30}]
+        }).json()["id"]
+        requests.put(f"{API}/refills/{rid}/ship", headers=admin_h,
+                     json={"items": [{"product_id": p1, "shipped_qty": 30}]})
+        requests.put(f"{API}/refills/{rid}/receive", headers=staff1_h, json={
+            "action": "confirm", "items": [{"product_id": p1, "received_qty": 30}]
+        })
+        current = _br(staff1_h, "branch-1", p1)
+        sold_qty = 10
+        closing_qty = current - sold_qty
+        expected_omzet = sold_qty * price1
+        cash = expected_omzet + 5000  # extra cash -> selisih positive
+        qris = 0
+        discount = 2000
+        operational = 3000
+        r = requests.post(f"{API}/closings", headers=staff1_h, json={
+            "total_cash": cash, "total_qris": qris,
+            "discount": discount, "operational_cost": operational,
+            "items": [{"product_id": p1, "closing_qty": closing_qty}]
+        })
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["total_cash"] == cash
+        assert d["total_qris"] == qris
+        assert d["total_omzet"] == expected_omzet
+        # selisih = (cash+qris+disc+ops) - omzet
+        assert d["selisih"] == (cash + qris + discount + operational) - expected_omzet
+        # profit = omzet - disc - ops
+        assert d["profit"] == expected_omzet - discount - operational
+        # verify persistence
+        lst = requests.get(f"{API}/closings", headers=staff1_h).json()
+        me = next(c for c in lst if c["id"] == d["id"])
+        assert me["total_cash"] == cash and me["total_qris"] == qris and me["selisih"] == d["selisih"]
+
+
+# Feature 5: Owner edit closing (recomputes) + RBAC
+class TestOwnerEditClosing:
+    def test_owner_edit_recomputes(self, admin_h, staff1_h, owner_h, two_products):
+        p1, _p2, price1, _ = two_products
+        # Fresh flow
+        requests.post(f"{API}/inbounds", headers=admin_h, json={
+            "supplier": "TEST_EditSupp", "items": [{"product_id": p1, "qty": 200}]
+        })
+        rid = requests.post(f"{API}/refills", headers=staff1_h, json={
+            "items": [{"product_id": p1, "requested_qty": 40}]
+        }).json()["id"]
+        requests.put(f"{API}/refills/{rid}/ship", headers=admin_h,
+                     json={"items": [{"product_id": p1, "shipped_qty": 40}]})
+        requests.put(f"{API}/refills/{rid}/receive", headers=staff1_h, json={
+            "action": "confirm", "items": [{"product_id": p1, "received_qty": 40}]
+        })
+        current = _br(staff1_h, "branch-1", p1)
+        initial_closing = current - 5  # sold 5 initially
+        c = requests.post(f"{API}/closings", headers=staff1_h, json={
+            "total_cash": 100000, "total_qris": 0,
+            "discount": 0, "operational_cost": 0,
+            "items": [{"product_id": p1, "closing_qty": initial_closing}]
+        }).json()
+        cid = c["id"]
+        orig_sold = c["total_sold"]
+        # Owner corrects sisa fisik -> subtract 3 more from closing (sold 3 more)
+        new_closing_qty = initial_closing - 3
+        r = requests.put(f"{API}/closings/{cid}", headers=owner_h, json={
+            "items": [{"product_id": p1, "closing_qty": new_closing_qty}]
+        })
+        assert r.status_code == 200, r.text
+        upd = r.json()
+        assert upd["total_sold"] == orig_sold + 3
+        assert upd["total_omzet"] == (orig_sold + 3) * price1
+        assert upd["profit"] == upd["total_omzet"]  # disc=0 ops=0
+        assert upd["selisih"] == 100000 - upd["total_omzet"]
+        assert upd.get("edited_by")  # edited_by set
+
+    def test_staff_cannot_edit_closing(self, staff1_h, owner_h):
+        # find any closing
+        lst = requests.get(f"{API}/closings", headers=owner_h).json()
+        if not lst:
+            pytest.skip("no closing to test edit RBAC")
+        cid = lst[0]["id"]
+        r = requests.put(f"{API}/closings/{cid}", headers=staff1_h, json={"total_cash": 1})
+        assert r.status_code == 403
+
+    def test_admin_cannot_edit_closing(self, admin_h, owner_h):
+        lst = requests.get(f"{API}/closings", headers=owner_h).json()
+        if not lst:
+            pytest.skip("no closing to test edit RBAC")
+        cid = lst[0]["id"]
+        r = requests.put(f"{API}/closings/{cid}", headers=admin_h, json={"total_cash": 1})
+        assert r.status_code == 403
+
+
+# Feature 6: Owner dashboard selisih fields
+class TestDashboardSelisih:
+    def test_owner_dashboard_has_selisih(self, owner_h):
+        r = requests.get(f"{API}/dashboard", headers=owner_h)
+        assert r.status_code == 200
+        d = r.json()
+        assert "selisih_today" in d
+        assert isinstance(d["branches"], list)
+        for b in d["branches"]:
+            assert "selisih" in b, f"branches[] missing 'selisih' key"

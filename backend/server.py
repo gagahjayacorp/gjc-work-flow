@@ -10,7 +10,7 @@ import bcrypt
 import jwt
 from datetime import datetime, timezone, timedelta, date
 
-from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, Depends
+from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, Depends, UploadFile, File
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from bson import ObjectId
@@ -143,9 +143,22 @@ class ClosingItem(BaseModel):
 
 class ClosingBody(BaseModel):
     date: Optional[str] = None
+    total_cash: float = 0
+    total_qris: float = 0
     discount: float = 0
     operational_cost: float = 0
     items: List[ClosingItem]
+
+class ClosingEditItem(BaseModel):
+    product_id: str
+    closing_qty: int
+
+class ClosingEditBody(BaseModel):
+    items: Optional[List[ClosingEditItem]] = None
+    total_cash: Optional[float] = None
+    total_qris: Optional[float] = None
+    discount: Optional[float] = None
+    operational_cost: Optional[float] = None
 
 # ---------------- Auth endpoints ----------------
 def set_auth_cookies(response: Response, uid: str, email: str):
@@ -413,14 +426,101 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         total_sold += sold
         total_omzet += omzet
         await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
-    profit = total_omzet - (body.discount or 0) - (body.operational_cost or 0)
+    cash = body.total_cash or 0
+    qris = body.total_qris or 0
+    disc = body.discount or 0
+    ops = body.operational_cost or 0
+    money_in = cash + qris + disc + ops
+    profit = total_omzet - disc - ops
+    selisih = money_in - total_omzet
     doc = {"id": str(uuid.uuid4()), "branch_id": branch_id, "branch_name": user.get("branch_name"), "date": d,
            "items": items, "total_sold": total_sold, "total_omzet": total_omzet,
-           "discount": body.discount or 0, "operational_cost": body.operational_cost or 0, "profit": profit,
+           "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops,
+           "profit": profit, "selisih": selisih,
            "created_by": user["name"], "created_at": now_iso()}
     await db.closings.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+@api.put("/closings/{cid}")
+async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    c = await db.closings.find_one({"id": cid})
+    if not c:
+        raise HTTPException(status_code=404, detail="Closing tidak ditemukan")
+    prods = await product_map()
+    qty_map = {i.product_id: i.closing_qty for i in (body.items or [])}
+    total_sold = 0
+    total_omzet = 0.0
+    for it in c["items"]:
+        if it["product_id"] in qty_map:
+            it["closing"] = qty_map[it["product_id"]]
+        price = it.get("price", prods.get(it["product_id"], {}).get("price", 0))
+        it["sold"] = it.get("opening", 0) + it.get("refilled", 0) - it["closing"]
+        it["omzet"] = it["sold"] * price
+        total_sold += it["sold"]
+        total_omzet += it["omzet"]
+    cash = body.total_cash if body.total_cash is not None else c.get("total_cash", 0)
+    qris = body.total_qris if body.total_qris is not None else c.get("total_qris", 0)
+    disc = body.discount if body.discount is not None else c.get("discount", 0)
+    ops = body.operational_cost if body.operational_cost is not None else c.get("operational_cost", 0)
+    money_in = cash + qris + disc + ops
+    profit = total_omzet - disc - ops
+    selisih = money_in - total_omzet
+    upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": total_omzet,
+           "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops,
+           "profit": profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
+    await db.closings.update_one({"id": cid}, {"$set": upd})
+    return await db.closings.find_one({"id": cid}, {"_id": 0})
+
+@api.post("/products/import")
+async def import_products(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    import pandas as pd
+    import io
+    content = await file.read()
+    fname = (file.filename or "").lower()
+    try:
+        if fname.endswith(".csv"):
+            df = pd.read_csv(io.BytesIO(content))
+        else:
+            df = pd.read_excel(io.BytesIO(content))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Gagal membaca file: {e}")
+    cols = {str(c).strip().lower(): c for c in df.columns}
+
+    def find_col(*names):
+        for n in names:
+            if n in cols:
+                return cols[n]
+        return None
+
+    name_col = find_col("nama produk", "nama", "name", "product", "produk")
+    price_col = find_col("harga jual", "harga", "price", "harga_jual", "hargajual")
+    cat_col = find_col("kategori", "category", "kategori produk")
+    if not name_col:
+        raise HTTPException(status_code=400, detail="Kolom 'Nama Produk' tidak ditemukan di file")
+    created = updated = skipped = 0
+    for _, row in df.iterrows():
+        raw = row[name_col]
+        nm = "" if pd.isna(raw) else str(raw).strip()
+        if not nm or nm.lower() == "nan":
+            skipped += 1
+            continue
+        try:
+            price = float(row[price_col]) if price_col is not None and not pd.isna(row[price_col]) else 0
+        except Exception:
+            price = 0
+        cat = str(row[cat_col]).strip() if cat_col is not None and not pd.isna(row[cat_col]) else "Umum"
+        cat = cat or "Umum"
+        existing = await db.products.find_one({"name": nm})
+        if existing:
+            await db.products.update_one({"name": nm}, {"$set": {"price": price, "category": cat, "active": True}})
+            updated += 1
+        else:
+            await db.products.insert_one({"id": str(uuid.uuid4()), "name": nm, "category": cat, "sku_code": "", "unit": "pcs", "price": price, "active": True, "created_at": now_iso()})
+            created += 1
+    return {"created": created, "updated": updated, "skipped": skipped, "total_rows": int(len(df))}
 
 @api.get("/closings")
 async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = None, user: dict = Depends(get_current_user)):
@@ -455,7 +555,7 @@ async def dashboard(user: dict = Depends(get_current_user)):
     pending = await db.refills.count_documents({"status": "pending"})
     shipping = await db.refills.count_documents({"status": {"$in": ["shipped", "disputed"]}})
     low = len([r for r in wh_rows if r.get("qty", 0) <= 5])
-    sold_today = omzet_today = profit_today = 0
+    sold_today = omzet_today = profit_today = selisih_today = 0
     branches = await db.branches.find({}, {"_id": 0}).sort("name", 1).to_list(100)
     branch_stats = []
     stock_by_branch = {}
@@ -464,17 +564,17 @@ async def dashboard(user: dict = Depends(get_current_user)):
     today_close = {}
     async for c in db.closings.find({"date": today_str()}):
         b = c["branch_id"]
-        agg = today_close.setdefault(b, {"sold": 0, "omzet": 0, "profit": 0, "closed": False})
-        agg["sold"] += c.get("total_sold", 0); agg["omzet"] += c.get("total_omzet", 0); agg["profit"] += c.get("profit", 0); agg["closed"] = True
+        agg = today_close.setdefault(b, {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "closed": False})
+        agg["sold"] += c.get("total_sold", 0); agg["omzet"] += c.get("total_omzet", 0); agg["profit"] += c.get("profit", 0); agg["selisih"] += c.get("selisih", 0); agg["closed"] = True
     for b in branches:
-        agg = today_close.get(b["id"], {"sold": 0, "omzet": 0, "profit": 0, "closed": False})
+        agg = today_close.get(b["id"], {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "closed": False})
         pend_ship = await db.refills.count_documents({"branch_id": b["id"], "status": {"$in": ["pending", "shipped", "disputed"]}})
         branch_stats.append({"branch_id": b["id"], "name": b["name"], "stock": stock_by_branch.get(b["id"], 0),
-                             "sold": agg["sold"], "omzet": agg["omzet"], "profit": agg["profit"], "closed": agg["closed"], "active_refills": pend_ship})
-        sold_today += agg["sold"]; omzet_today += agg["omzet"]; profit_today += agg["profit"]
+                             "sold": agg["sold"], "omzet": agg["omzet"], "profit": agg["profit"], "selisih": agg["selisih"], "closed": agg["closed"], "active_refills": pend_ship})
+        sold_today += agg["sold"]; omzet_today += agg["omzet"]; profit_today += agg["profit"]; selisih_today += agg["selisih"]
     return {"role": role, "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending,
             "in_transit": shipping, "low_stock": low, "sold_today": sold_today, "omzet_today": omzet_today,
-            "profit_today": profit_today, "branches": branch_stats}
+            "profit_today": profit_today, "selisih_today": selisih_today, "branches": branch_stats}
 
 # ---------------- Seed ----------------
 CATALOG = [
