@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import api from "@/lib/api";
+import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { ChartLineUp, TrendUp, Money, Receipt } from "@phosphor-icons/react";
+import { ChartLineUp, TrendUp, Money, Scales, PencilSimple } from "@phosphor-icons/react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
 
 export default function ProfitReport() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));

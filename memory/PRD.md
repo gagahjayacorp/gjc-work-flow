@@ -30,6 +30,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Laporan Profit harian per cabang (owner).
 - Tested: backend 22/23 (1 minor sort, fixed via collation), frontend 100% flows.
 
+## Implemented (2026-08-08 — update 2)
+- Import SKU (Owner): upload Excel/CSV (Nama Produk, Harga Jual, Kategori) -> POST /api/products/import, upsert by name, auto-sync ke semua form.
+- Closing detail: input Total Cash, Total QRIS, Potongan Diskon, Biaya Operasional (wajib).
+- Audit Selisih = (Cash+QRIS+Diskon+Operasional) − Omzet. Tampil di dashboard Owner (stat + kolom per cabang) & Laporan Profit.
+- Koreksi Owner: PUT /api/closings/{id} (owner-only) edit Sisa Stok Fisik -> recompute Terjual, Omzet, Profit, Selisih (edited_by tercatat).
+- Tested iteration_3: 9 pytest baru pass; UI Koreksi dialog verified live-recompute. (Catatan: edit closing TIDAK menyesuaikan branch_stock — sesuai spec, hanya recompute metrik.)
+
 ## Backlog / Next
 - P1: Notifikasi realtime saat ada refill request / barang sampai.
 - P1: Import massal SKU via Excel/CSV (130+ produk).
