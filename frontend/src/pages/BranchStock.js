@@ -5,9 +5,9 @@ import { PageHeader } from "@/components/ui-kit";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 
 export default function BranchStock() {
-  const { isAdmin, user } = useAuth();
+  const { isWarehouse, user } = useAuth();
   const [branches, setBranches] = useState([]);
-  const [branchId, setBranchId] = useState(isAdmin ? "" : user.branch_id);
+  const [branchId, setBranchId] = useState(isWarehouse ? "" : user.branch_id);
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
 
@@ -22,7 +22,7 @@ export default function BranchStock() {
     <div>
       <PageHeader title="Stok Cabang" subtitle="Stok terkini per cabang (data awal = stok akhir closing kemarin)." />
       <div className="flex flex-wrap gap-3 mb-4">
-        {isAdmin && (
+        {isWarehouse && (
           <select data-testid="branch-select" value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none">
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>

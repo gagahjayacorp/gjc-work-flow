@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 
 export default function Refills() {
-  const { isAdmin } = useAuth();
+  const { isWarehouse } = useAuth();
   const nav = useNavigate();
   const [list, setList] = useState([]);
   const [products, setProducts] = useState([]);
@@ -20,7 +20,7 @@ export default function Refills() {
 
   const load = () => api.get("/refills", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [filter]);
-  useEffect(() => { if (!isAdmin) api.get("/products").then((r) => setProducts(r.data)); }, [isAdmin]);
+  useEffect(() => { if (!isWarehouse) api.get("/products").then((r) => setProducts(r.data)); }, [isWarehouse]);
 
   const submit = async () => {
     const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, requested_qty: Number(v) }));
@@ -37,8 +37,8 @@ export default function Refills() {
 
   return (
     <div>
-      <PageHeader title="Refill / Serah Terima" subtitle={isAdmin ? "Proses request refill dari cabang & serah terima barang." : "Ajukan refill barang dari gudang & terima barang."}
-        action={!isAdmin && <button data-testid="new-refill-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Ajukan Refill</button>} />
+      <PageHeader title="Refill / Serah Terima" subtitle={isWarehouse ? "Proses request refill dari cabang & serah terima barang." : "Ajukan refill barang dari gudang & terima barang."}
+        action={!isWarehouse && <button data-testid="new-refill-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Ajukan Refill</button>} />
 
       <div className="flex flex-wrap gap-2 mb-4">
         {filters.map(([v, l]) => (

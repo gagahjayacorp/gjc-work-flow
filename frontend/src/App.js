@@ -14,9 +14,13 @@ import BranchStock from "@/pages/BranchStock";
 import Refills from "@/pages/Refills";
 import RefillDetail from "@/pages/RefillDetail";
 import Closing from "@/pages/Closing";
+import ProfitReport from "@/pages/ProfitReport";
 
-const page = (el, adminOnly) => (
-  <ProtectedRoute adminOnly={adminOnly}>
+const WH = ["owner", "warehouse_admin"];
+const ALL = ["owner", "warehouse_admin", "branch_staff"];
+
+const page = (el, allow) => (
+  <ProtectedRoute allow={allow}>
     <Layout>{el}</Layout>
   </ProtectedRoute>
 );
@@ -28,14 +32,15 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/" element={page(<Dashboard />)} />
-          <Route path="/refills" element={page(<Refills />)} />
-          <Route path="/refills/:id" element={page(<RefillDetail />)} />
-          <Route path="/closing" element={page(<Closing />)} />
-          <Route path="/branch-stock" element={page(<BranchStock />)} />
-          <Route path="/warehouse" element={page(<WarehouseStock />, true)} />
-          <Route path="/inbound" element={page(<Inbound />, true)} />
-          <Route path="/products" element={page(<Products />, true)} />
+          <Route path="/" element={page(<Dashboard />, ALL)} />
+          <Route path="/refills" element={page(<Refills />, ALL)} />
+          <Route path="/refills/:id" element={page(<RefillDetail />, ALL)} />
+          <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
+          <Route path="/branch-stock" element={page(<BranchStock />, ALL)} />
+          <Route path="/warehouse" element={page(<WarehouseStock />, WH)} />
+          <Route path="/inbound" element={page(<Inbound />, WH)} />
+          <Route path="/products" element={page(<Products />, WH)} />
+          <Route path="/profit" element={page(<ProfitReport />, ["owner"])} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

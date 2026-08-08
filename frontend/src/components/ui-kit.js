@@ -1,8 +1,10 @@
+export const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+
 export function PageHeader({ title, subtitle, action }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
       <div>
-        <h1 className="font-head text-3xl font-extrabold tracking-tight leading-none">{title}</h1>
+        <h1 className="font-head text-2xl sm:text-3xl font-extrabold tracking-tight leading-none">{title}</h1>
         {subtitle && <p className="text-muted-foreground mt-2 text-sm">{subtitle}</p>}
       </div>
       {action}
@@ -24,7 +26,7 @@ export function StatCard({ label, value, icon: Icon, tone = "default" }) {
         <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-semibold">{label}</span>
         {Icon && <span className={`h-9 w-9 rounded-md flex items-center justify-center ${tones[tone]}`}><Icon size={18} weight="bold" /></span>}
       </div>
-      <div className="font-head text-3xl font-extrabold mt-3 tracking-tight">{value}</div>
+      <div className="font-head text-2xl sm:text-3xl font-extrabold mt-3 tracking-tight">{value}</div>
     </div>
   );
 }

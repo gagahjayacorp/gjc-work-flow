@@ -513,8 +513,11 @@ async def seed():
         existing = await db.users.find_one({"email": email})
         if not existing:
             await db.users.insert_one({"email": email, "password_hash": hash_password(pw), "name": name, "role": role, "branch_id": branch_id, "branch_name": branch_name, "created_at": now_iso()})
-        elif not verify_password(pw, existing["password_hash"]):
-            await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(pw)}})
+        else:
+            update = {"name": name, "role": role, "branch_id": branch_id, "branch_name": branch_name}
+            if not verify_password(pw, existing["password_hash"]):
+                update["password_hash"] = hash_password(pw)
+            await db.users.update_one({"email": email}, {"$set": update})
 
     await ensure_user(os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"], "Owner", "owner")
     await ensure_user("gudang@gagahjaya.com", "gudang123", "Admin Gudang", "warehouse_admin")

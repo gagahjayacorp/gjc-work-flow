@@ -4,7 +4,7 @@ import api from "@/lib/api";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null); // null=checking, false=guest, obj=user
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -22,10 +22,13 @@ export function AuthProvider({ children }) {
     setUser(false);
   };
 
-  const isAdmin = user && user.role === "warehouse_admin";
+  const role = user && user.role;
+  const isOwner = role === "owner";
+  const isWarehouse = role === "owner" || role === "warehouse_admin";
+  const isStaff = role === "branch_staff";
 
   return (
-    <AuthContext.Provider value={{ user, setUser, login, logout, loading, isAdmin }}>
+    <AuthContext.Provider value={{ user, setUser, login, logout, loading, role, isOwner, isWarehouse, isStaff }}>
       {children}
     </AuthContext.Provider>
   );

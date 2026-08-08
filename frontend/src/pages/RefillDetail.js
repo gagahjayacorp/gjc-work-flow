@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 export default function RefillDetail() {
   const { id } = useParams();
-  const { isAdmin } = useAuth();
+  const { isWarehouse } = useAuth();
   const nav = useNavigate();
   const [r, setR] = useState(null);
   const [vals, setVals] = useState({});
@@ -46,8 +46,8 @@ export default function RefillDetail() {
   };
 
   // determine editable qty column
-  const adminCanShip = isAdmin && (r.status === "pending" || r.status === "disputed");
-  const staffCanReceive = !isAdmin && r.status === "shipped";
+  const adminCanShip = isWarehouse && (r.status === "pending" || r.status === "disputed");
+  const staffCanReceive = !isWarehouse && r.status === "shipped";
   const showShipped = ["shipped", "disputed", "completed"].includes(r.status);
   const showReceived = ["disputed", "completed"].includes(r.status);
 

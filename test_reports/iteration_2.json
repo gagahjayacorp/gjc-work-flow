@@ -1,0 +1,43 @@
+{
+  "summary": "E2E tested StokFlow with the new 3-role setup (owner + warehouse_admin + branch_staff). Backend pytest: 22/23 passed (serial run). All auth (3 roles), RBAC (staff cross-branch 403, staff on warehouse endpoints 403, admin/owner cannot create refills, owner can read warehouse), inbound->warehouse stock, full refill handover with stock conservation (NO movement at ship, correct movement on confirm), dispute->re-ship->confirm loop, closing profit calc (sold=current-closing, omzet=sold*price, profit=total_omzet-discount-operational, branch stock updated to closing), and dashboard shape (owner has branches[] with per-branch stock/sold/omzet/profit/closed/active_refills) all verified. Frontend Playwright: login works for all 3 roles via httpOnly cookies, role-based nav is correct (owner sees Laporan Profit + owner-only omzet/profit stat cards & per-branch summary table with 5 rows; admin sees Stok Gudang/Barang Masuk/Produk but NOT Closing/Profit; staff sees Closing but NOT admin/profit pages), closing form search + category filter work, entering sisa fisik updates Terjual/Omzet live, discount+operational recalculate Estimasi Profit, and Simpan Closing persists (toast shows saved profit and dashboard reflects it as Cabang 1 profit).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/products", "issue": "MongoDB .sort('name', 1) is byte-wise (case-sensitive). Uppercase-prefixed names (e.g. new 'TEST_' or user-typed 'ATK') sort BEFORE lowercase 'a'..'z', so the list is not truly alphabetical for the end user. Same finding as iteration 1 (still unfixed). Use collation({'locale':'en','strength':2}) on the .sort() call or maintain a name_lower field."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Minor) Make product listing sort case-insensitive alphabetical. Currently 'TEST_produk_...' inserts between 'Tepung Terigu' and 'teh celup' etc. Suggested fix: replace `db.products.find(q, {'_id':0}).sort('name', 1)` with a collation-aware sort, e.g. `db.products.find(q, {'_id':0}).collation({'locale':'en','strength':2}).sort('name', 1)`."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 545 lines in a single file - acceptable for MVP; consider splitting into routers (auth/products/refills/closings/dashboard) as it grows.",
+    "seed() is idempotent and updates password_hash when env password changes (verified).",
+    "bcrypt hash format $2b$ confirmed via successful logins.",
+    "All Mongo _id excluded via {'_id': 0} projection or explicit pop.",
+    "Refill state machine: pending->shipped->{completed | disputed->shipped->...->completed}. Stock only moves on 'confirm' branch of receive - correct and verified.",
+    "Closing computes opening = current - refilled_today which is the correct definition given branch_stock is decremented only when staff confirms receipt.",
+    "Owner dashboard exposes branches[] with per-branch profit - matches spec.",
+    "Cookies use samesite=none secure httponly (correct for cross-origin preview URL with credentials).",
+    "No brute-force lockout / rate limiting on /auth/login (not requested, low-priority future hardening).",
+    "Refill /reject and /ship allow warehouse_admin AND owner (require_warehouse); consistent with spec (owner sees everything)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (rewritten for 3-role setup + closing profit + dashboard branches)"
+  ],
+  "success_rate": {"backend": "96% (22/23 - the one failure is the pre-existing minor case-sensitive product sort)", "frontend": "100% of tested flows"},
+  "test_credentials": "Owner: gagahjayacorp@gmail.com/gudang123; Admin Gudang: gudang@gagahjaya.com/gudang123; Staff: cabang1..5@gagahjaya.com/cabang123 (per /app/memory/test_credentials.md)",
+  "seed_data_creation": "Backend tests created multiple inbounds, refills (all states) on branch-1, and closings on branch-1. Warehouse stock ~1524, branch-1 has ~106 stock, Cabang 1 has profit ~Rp102.000 recorded for today. This is expected leftover from testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend tests live at /app/backend/tests/backend_test.py. pytest.ini uses xdist -n 2 --dist loadscope by default; this suite has stock-mutating tests across classes that CAN race under xdist (TestFullFlow and TestClosing both touch products[0] warehouse stock). If a rerun shows flaky 'wh1 != wh_before' failures on TestFullFlow.test_refill_ship_no_movement_confirm_moves, rerun serially with `-n 0` (confirmed 22/23 pass serially, only pre-existing product-sort assertion fails). Consider parameterizing tests to use dedicated TEST_-prefixed products in a session fixture to avoid contention. Owner UI dashboard now shows non-zero Rp102.000 profit on Cabang 1 due to the test closing - if that's undesirable, clear closings/branch-1 data.",
+  "rca of the issue": "Product alphabetical sort case-sensitivity - server.py line 208: `db.products.find(q, {'_id':0}).sort('name', 1)`. MongoDB default sort is byte-wise UTF-8, so uppercase (0x41-0x5A) < lowercase (0x61-0x7A). Result: 'TEST_produk_xxx' appears after 'Tepung Terigu 1kg' but before 'Teh Celup' (once lowered), breaking case-insensitive alphabetical order. Fix: add `.collation({'locale':'en','strength':2})` before `.sort(...)` OR persist a `name_lower` field and sort by it. Same issue also present in `stock_with_products` sort (line 252) already uses python `name.lower()` sort (correct)."
+}
