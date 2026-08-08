@@ -82,7 +82,7 @@ export default function Closing() {
           <div className="bg-white border border-border rounded-md overflow-x-auto max-h-[55vh] overflow-y-auto">
             <table className="w-full text-sm min-w-[560px]">
               <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider sticky top-0">
-                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th></tr>
+                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th><th className="text-right px-3 py-3 w-28">Omzet</th></tr>
               </thead>
               <tbody>
                 {rows.map((p) => {
@@ -120,7 +120,8 @@ export default function Closing() {
               <div>
                 <div className="text-white/70 text-xs uppercase tracking-wider">Total Barang Terjual (qty)</div>
                 <div className="font-head text-4xl font-extrabold" data-testid="closing-total-terjual">{totals.sold}</div>
-                <div className="text-white/70 text-xs mt-2">Isi sisa stok, setoran &amp; diskon, lalu simpan. Rincian keuangan &amp; profit hanya bisa dilihat Owner.</div>
+                <div className="mt-3"><span className="text-white/70 text-xs uppercase tracking-wider">Omzet Hari Berjalan</span><div className="font-head text-2xl font-extrabold" data-testid="closing-omzet">{rp(totals.omzet)}</div></div>
+                <div className="text-white/70 text-xs mt-2">Rincian profit &amp; selisih hanya bisa dilihat Owner.</div>
               </div>
               <div className="mt-4 pt-4 border-t border-white/20 flex justify-end">
                 <button data-testid="submit-closing-btn" onClick={submit} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors">Simpan Closing</button>

@@ -1,20 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api, { apiErr } from "@/lib/api";
+import api from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, StatCard, rp } from "@/components/ui-kit";
-import { Package, Warehouse, ArrowsClockwise, Truck, TrendUp, Storefront, WarningCircle, Money, CheckCircle, Scales, UploadSimple, ChartLineUp } from "@phosphor-icons/react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Package, Warehouse, ArrowsClockwise, Truck, TrendUp, Storefront, WarningCircle, Money, CheckCircle, Scales, ChartLineUp } from "@phosphor-icons/react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
-import { toast } from "sonner";
 
 export default function Dashboard() {
   const { role, isOwner, user } = useAuth();
   const nav = useNavigate();
   const [d, setD] = useState(null);
-  const [impOpen, setImpOpen] = useState(false);
-  const [file, setFile] = useState(null);
-  const [importing, setImporting] = useState(false);
   const [summary, setSummary] = useState(null);
   const [trend, setTrend] = useState([]);
   const [trendBranch, setTrendBranch] = useState("");
@@ -29,22 +24,9 @@ export default function Dashboard() {
     if (isOwner) api.get("/reports/trend", { params: { days: 14, ...(trendBranch ? { branch_id: trendBranch } : {}) } }).then((r) => setTrend(r.data)).catch(() => {});
   }, [isOwner, trendBranch]);
 
-  const doImport = async () => {
-    if (!file) return toast.error("Pilih file Excel/CSV dulu");
-    setImporting(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const r = await api.post("/products/import", fd, { headers: { "Content-Type": "multipart/form-data" } });
-      toast.success(`Import selesai: ${r.data.created} SKU baru, ${r.data.updated} diperbarui, ${r.data.skipped} dilewati`);
-      setImpOpen(false); setFile(null); load();
-    } catch (e) { toast.error(apiErr(e)); } finally { setImporting(false); }
-  };
-
   return (
     <div>
-      <PageHeader title={`Halo, ${user?.name?.split(" ").slice(-1)[0] || ""}`} subtitle={role === "branch_staff" ? `Ringkasan aktivitas ${user?.branch_name}.` : "Ringkasan pergerakan barang & profit seluruh cabang."}
-        action={isOwner && <button data-testid="import-sku-btn" onClick={() => setImpOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><UploadSimple size={18} weight="bold" /> Import SKU</button>} />
+      <PageHeader title={`Halo, ${user?.name?.split(" ").slice(-1)[0] || ""}`} subtitle={role === "branch_staff" ? `Ringkasan aktivitas ${user?.branch_name}.` : "Ringkasan pergerakan barang & profit seluruh cabang."} />
       {!d ? <div className="text-muted-foreground">Memuat...</div> : (
         <>
           {role === "branch_staff" ? (
@@ -149,18 +131,6 @@ export default function Dashboard() {
           )}
         </>
       )}
-
-      <Dialog open={impOpen} onOpenChange={setImpOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Import SKU dari Excel / CSV</DialogTitle></DialogHeader>
-          <div className="space-y-3 text-sm">
-            <p className="text-muted-foreground">Upload file dengan kolom: <b>SKU, NAMA PRODUK, SATUAN, HARGA BELI, HARGA JUAL, STOK MINIMUM</b> (opsional: Kategori). SKU yang sudah ada diperbarui, yang baru ditambahkan. Data langsung tersinkron ke semua form.</p>
-            <input data-testid="import-file-input" type="file" accept=".csv,.xlsx,.xls" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-sm border border-input rounded-md p-2 file:mr-3 file:rounded file:border-0 file:bg-primary file:text-white file:px-3 file:py-1.5 file:font-medium" />
-            <a href="data:text/csv;charset=utf-8,SKU,NAMA PRODUK,SATUAN,HARGA BELI,HARGA JUAL,STOK MINIMUM,Kategori%0ASKU001,Contoh Produk A,pcs,4000,5000,10,Minuman%0ASKU002,Contoh Produk B,pcs,9000,12000,5,Makanan" download="template_sku.csv" className="text-primary text-xs hover:underline inline-block">Unduh template CSV</a>
-          </div>
-          <DialogFooter><button data-testid="import-submit-btn" onClick={doImport} disabled={importing} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors disabled:opacity-60">{importing ? "Mengimport..." : "Import Sekarang"}</button></DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

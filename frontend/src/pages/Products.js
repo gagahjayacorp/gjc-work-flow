@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { Plus, PencilSimple, MagnifyingGlass } from "@phosphor-icons/react";
+import { Plus, PencilSimple, MagnifyingGlass, UploadSimple, Trash } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
@@ -38,12 +38,50 @@ export default function Products() {
   const openEdit = (p) => { setForm({ name: p.name, sku_code: p.sku_code, category: p.category, unit: p.unit, price: p.price, cost_price: p.cost_price || 0, min_stock: p.min_stock || 0, active: p.active }); setEditId(p.id); setOpen(true); };
   const openNew = () => { setForm(empty); setEditId(null); setOpen(true); };
 
+  const [impOpen, setImpOpen] = useState(false);
+  const [file, setFile] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [selected, setSelected] = useState([]);
+
+  const doImport = async () => {
+    if (!file) return toast.error("Pilih file Excel/CSV dulu");
+    setImporting(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const r = await api.post("/products/import", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      toast.success(`Import selesai: ${r.data.created} SKU baru, ${r.data.updated} diperbarui, ${r.data.skipped} dilewati`);
+      setImpOpen(false); setFile(null); load();
+    } catch (e) { toast.error(apiErr(e)); } finally { setImporting(false); }
+  };
+
+  const toggleOne = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const bulkDelete = async () => {
+    if (!selected.length) return;
+    if (!window.confirm(`Hapus ${selected.length} SKU terpilih? Tindakan ini permanen.`)) return;
+    try {
+      const r = await api.post("/products/bulk-delete", { ids: selected });
+      toast.success(`${r.data.deleted} SKU dihapus`);
+      setSelected([]); load();
+    } catch (e) { toast.error(apiErr(e)); }
+  };
+
+  const toggleAll = () => {
+    const ids = filtered.map((p) => p.id);
+    const all = ids.length > 0 && ids.every((id) => selected.includes(id));
+    setSelected(all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])]);
+  };
+
   const filtered = items.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!cat || p.category === cat));
 
   return (
     <div>
       <PageHeader title="Produk / SKU" subtitle={`${items.length} SKU terdaftar. Tiap rasa/varian = SKU terpisah.`}
-        action={<button data-testid="add-product-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Tambah Produk</button>} />
+        action={<div className="flex items-center gap-2">
+          {selected.length > 0 && <button data-testid="bulk-delete-btn" onClick={bulkDelete} className="h-10 px-4 rounded-md bg-red-600 text-white font-semibold flex items-center gap-2 hover:bg-red-700 transition-colors"><Trash size={18} weight="bold" /> Hapus ({selected.length})</button>}
+          <button data-testid="import-sku-btn" onClick={() => setImpOpen(true)} className="h-10 px-4 rounded-md border border-border bg-white text-slate-700 font-semibold flex items-center gap-2 hover:bg-slate-50 transition-colors"><UploadSimple size={18} weight="bold" /> Import SKU</button>
+          <button data-testid="add-product-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Tambah Produk</button>
+        </div>} />
 
       <div className="flex flex-wrap gap-3 mb-4">
         <div className="relative flex-1 max-w-sm min-w-[200px]">
@@ -59,11 +97,12 @@ export default function Products() {
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[640px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="text-left px-4 py-3">Nama Produk</th><th className="text-left px-4 py-3">Kategori</th><th className="text-right px-4 py-3">Harga Beli</th><th className="text-right px-4 py-3">Harga Jual</th><th className="text-right px-4 py-3">Min</th><th className="text-left px-4 py-3">Satuan</th><th className="px-4 py-3"></th></tr>
+            <tr><th className="px-4 py-3 w-10"><input type="checkbox" data-testid="select-all-products" checked={filtered.length > 0 && filtered.every((p) => selected.includes(p.id))} onChange={toggleAll} /></th><th className="text-left px-4 py-3">Nama Produk</th><th className="text-left px-4 py-3">Kategori</th><th className="text-right px-4 py-3">Harga Beli</th><th className="text-right px-4 py-3">Harga Jual</th><th className="text-right px-4 py-3">Min</th><th className="text-left px-4 py-3">Satuan</th><th className="px-4 py-3"></th></tr>
           </thead>
           <tbody>
             {filtered.map((p) => (
-              <tr key={p.id} className="border-t border-border hover:bg-slate-50 transition-colors" data-testid={`product-row-${p.id}`}>
+              <tr key={p.id} className={`border-t border-border hover:bg-slate-50 transition-colors ${selected.includes(p.id) ? "bg-blue-50/50" : ""}`} data-testid={`product-row-${p.id}`}>
+                <td className="px-4 py-3"><input type="checkbox" data-testid={`select-product-${p.id}`} checked={selected.includes(p.id)} onChange={() => toggleOne(p.id)} /></td>
                 <td className="px-4 py-3 font-medium">{p.name}</td>
                 <td className="px-4 py-3"><span className="text-xs bg-slate-100 rounded px-2 py-1">{p.category || "Umum"}</span></td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(p.cost_price)}</td>
@@ -97,6 +136,18 @@ export default function Products() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Produk aktif</label>
           </div>
           <DialogFooter><button data-testid="save-product-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={impOpen} onOpenChange={setImpOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Import SKU dari Excel / CSV</DialogTitle></DialogHeader>
+          <div className="space-y-3 text-sm">
+            <p className="text-muted-foreground">Upload file dengan kolom: <b>SKU, NAMA PRODUK, SATUAN, HARGA BELI, HARGA JUAL, STOK MINIMUM</b> (opsional: Kategori). SKU yang sudah ada diperbarui, yang baru ditambahkan. Data langsung tersinkron ke semua form.</p>
+            <input data-testid="import-file-input" type="file" accept=".csv,.xlsx,.xls" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-sm border border-input rounded-md p-2 file:mr-3 file:rounded file:border-0 file:bg-primary file:text-white file:px-3 file:py-1.5 file:font-medium" />
+            <a href="data:text/csv;charset=utf-8,SKU,NAMA PRODUK,SATUAN,HARGA BELI,HARGA JUAL,STOK MINIMUM,Kategori%0ASKU001,Contoh Produk A,pcs,4000,5000,10,Minuman%0ASKU002,Contoh Produk B,pcs,9000,12000,5,Makanan" download="template_sku.csv" className="text-primary text-xs hover:underline inline-block">Unduh template CSV</a>
+          </div>
+          <DialogFooter><button data-testid="import-submit-btn" onClick={doImport} disabled={importing} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors disabled:opacity-60">{importing ? "Mengimport..." : "Import Sekarang"}</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

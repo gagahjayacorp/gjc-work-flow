@@ -52,6 +52,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Low stock pakai min_stock per produk. Semua terverifikasi via curl (gross 18000, net turun setelah OPEX, import 6 kolom, admin 403).
 - Catatan interpretasi: Admin Gudang tetap punya akses Stok Gudang & Produk karena diperlukan untuk kelola barang masuk & pengiriman (bukan data keuangan).
 
+## Implemented (2026-08-08 — update 5)
+- Import SKU dipindah dari dashboard Owner ke halaman Produk / SKU (owner + admin gudang).
+- Multi-select SKU (checkbox + select-all) + bulk delete via POST /api/products/bulk-delete (hapus produk + stok terkait). Staff diblok 403.
+- Form Closing cabang kembali menampilkan Omzet: kolom Omzet per SKU + "Omzet Hari Berjalan" di ringkasan. Profit & Selisih tetap disembunyikan dari staff.
+
 ## Backlog / Next
 - P1: Notifikasi realtime saat ada refill request / barang sampai.
 - P1: Import massal SKU via Excel/CSV (130+ produk).

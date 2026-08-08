@@ -225,6 +225,19 @@ async def list_products(include_inactive: bool = False, user: dict = Depends(get
     q = {} if include_inactive else {"active": True}
     return await db.products.find(q, {"_id": 0}).collation({"locale": "en", "strength": 2}).sort("name", 1).to_list(2000)
 
+class IdsBody(BaseModel):
+    ids: List[str]
+
+@api.post("/products/bulk-delete")
+async def bulk_delete_products(body: IdsBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    if not body.ids:
+        return {"deleted": 0}
+    r = await db.products.delete_many({"id": {"$in": body.ids}})
+    await db.warehouse_stock.delete_many({"product_id": {"$in": body.ids}})
+    await db.branch_stock.delete_many({"product_id": {"$in": body.ids}})
+    return {"deleted": r.deleted_count}
+
 @api.get("/categories")
 async def list_categories(user: dict = Depends(get_current_user)):
     cats = await db.products.distinct("category", {"active": True})
