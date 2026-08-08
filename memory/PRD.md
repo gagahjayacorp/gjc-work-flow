@@ -37,6 +37,10 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Koreksi Owner: PUT /api/closings/{id} (owner-only) edit Sisa Stok Fisik -> recompute Terjual, Omzet, Profit, Selisih (edited_by tercatat).
 - Tested iteration_3: 9 pytest baru pass; UI Koreksi dialog verified live-recompute. (Catatan: edit closing TIDAK menyesuaikan branch_stock — sesuai spec, hanya recompute metrik.)
 
+## Implemented (2026-08-08 — update 3)
+- Riwayat RBAC: branch_staff hanya lihat daftar tanggal closing terkirim (tanpa angka keuangan/profit; backend strip di GET /api/closings). warehouse_admin diblok dari /api/closings (403) & dashboard tanpa data keuangan/closing cabang (hanya stok + refill aktif). owner full.
+- Diskon closing 3 kolom: Bundling 25k (paket×1000), Bundling 29k (paket×1000), Diskon Partai (nominal). Total diskon = jumlah ketiganya, jadi pengurang omzet (discount). Breakdown disimpan (bundling_25, bundling_29, diskon_partai).
+
 ## Backlog / Next
 - P1: Notifikasi realtime saat ada refill request / barang sampai.
 - P1: Import massal SKU via Excel/CSV (130+ produk).

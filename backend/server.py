@@ -145,6 +145,9 @@ class ClosingBody(BaseModel):
     date: Optional[str] = None
     total_cash: float = 0
     total_qris: float = 0
+    bundling_25: int = 0
+    bundling_29: int = 0
+    diskon_partai: float = 0
     discount: float = 0
     operational_cost: float = 0
     items: List[ClosingItem]
@@ -428,14 +431,19 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
     cash = body.total_cash or 0
     qris = body.total_qris or 0
-    disc = body.discount or 0
+    b25 = body.bundling_25 or 0
+    b29 = body.bundling_29 or 0
+    partai = body.diskon_partai or 0
+    disc = b25 * 1000 + b29 * 1000 + partai
     ops = body.operational_cost or 0
     money_in = cash + qris + disc + ops
     profit = total_omzet - disc - ops
     selisih = money_in - total_omzet
     doc = {"id": str(uuid.uuid4()), "branch_id": branch_id, "branch_name": user.get("branch_name"), "date": d,
            "items": items, "total_sold": total_sold, "total_omzet": total_omzet,
-           "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops,
+           "total_cash": cash, "total_qris": qris,
+           "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
+           "discount": disc, "operational_cost": ops,
            "profit": profit, "selisih": selisih,
            "created_by": user["name"], "created_at": now_iso()}
     await db.closings.insert_one(doc)
@@ -524,6 +532,8 @@ async def import_products(file: UploadFile = File(...), user: dict = Depends(get
 
 @api.get("/closings")
 async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = None, user: dict = Depends(get_current_user)):
+    if user["role"] == "warehouse_admin":
+        raise HTTPException(status_code=403, detail="Admin gudang tidak punya akses data keuangan / closing cabang")
     q = {}
     if user["role"] == "branch_staff":
         q["branch_id"] = user["branch_id"]
@@ -531,7 +541,13 @@ async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = N
         q["branch_id"] = branch_id
     if date:
         q["date"] = date
-    return await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    docs = await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    if user["role"] == "branch_staff":
+        # staff hanya lihat daftar tanggal closing terkirim, tanpa detail keuangan/profit
+        return [{"id": c["id"], "date": c["date"], "branch_name": c.get("branch_name"),
+                 "created_by": c.get("created_by"), "created_at": c.get("created_at"),
+                 "sku_count": len(c.get("items", []))} for c in docs]
+    return docs
 
 # ---------------- Dashboard ----------------
 @api.get("/dashboard")
@@ -572,6 +588,13 @@ async def dashboard(user: dict = Depends(get_current_user)):
         branch_stats.append({"branch_id": b["id"], "name": b["name"], "stock": stock_by_branch.get(b["id"], 0),
                              "sold": agg["sold"], "omzet": agg["omzet"], "profit": agg["profit"], "selisih": agg["selisih"], "closed": agg["closed"], "active_refills": pend_ship})
         sold_today += agg["sold"]; omzet_today += agg["omzet"]; profit_today += agg["profit"]; selisih_today += agg["selisih"]
+    if role != "owner":
+        # admin gudang: tanpa data keuangan/closing cabang
+        for b in branch_stats:
+            for k in ("sold", "omzet", "profit", "selisih", "closed"):
+                b.pop(k, None)
+        return {"role": role, "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending,
+                "in_transit": shipping, "low_stock": low, "branches": branch_stats}
     return {"role": role, "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending,
             "in_transit": shipping, "low_stock": low, "sold_today": sold_today, "omzet_today": omzet_today,
             "profit_today": profit_today, "selisih_today": selisih_today, "branches": branch_stats}

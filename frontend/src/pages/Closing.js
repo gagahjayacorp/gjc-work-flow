@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { MagnifyingGlass, ClipboardText, TrendUp } from "@phosphor-icons/react";
+import { MagnifyingGlass, ClipboardText } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 export default function Closing() {
@@ -11,10 +11,12 @@ export default function Closing() {
   const [closing, setClosing] = useState({});
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
-  const [discount, setDiscount] = useState("");
   const [operational, setOperational] = useState("");
   const [cash, setCash] = useState("");
   const [qris, setQris] = useState("");
+  const [bundle25, setBundle25] = useState("");
+  const [bundle29, setBundle29] = useState("");
+  const [partai, setPartai] = useState("");
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState("input");
 
@@ -40,18 +42,19 @@ export default function Closing() {
     acc.sold += sold; acc.omzet += sold * priceOf(id); acc.count += 1;
     return acc;
   }, { sold: 0, omzet: 0, count: 0 });
-  const profit = totals.omzet - (Number(discount) || 0) - (Number(operational) || 0);
-  const moneyIn = (Number(cash) || 0) + (Number(qris) || 0) + (Number(discount) || 0) + (Number(operational) || 0);
+  const totalDiscount = (Number(bundle25) || 0) * 1000 + (Number(bundle29) || 0) * 1000 + (Number(partai) || 0);
+  const profit = totals.omzet - totalDiscount - (Number(operational) || 0);
+  const moneyIn = (Number(cash) || 0) + (Number(qris) || 0) + totalDiscount + (Number(operational) || 0);
   const selisih = moneyIn - totals.omzet;
 
   const submit = async () => {
     const items = Object.entries(closing).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, closing_qty: Number(v) }));
     if (items.length === 0) return toast.error("Isi minimal 1 sisa stok");
-    if (cash === "" || qris === "" || discount === "" || operational === "") return toast.error("Total Cash, QRIS, Diskon & Operasional wajib diisi (isi 0 jika tidak ada)");
+    if (cash === "" || qris === "" || operational === "") return toast.error("Total Cash, QRIS & Biaya Operasional wajib diisi (isi 0 jika tidak ada)");
     try {
-      const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, discount: Number(discount) || 0, operational_cost: Number(operational) || 0 });
+      const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: Number(operational) || 0 });
       toast.success(`Closing tersimpan. Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
-      setClosing({}); setDiscount(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");
+      setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");
     } catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -103,13 +106,16 @@ export default function Closing() {
 
           <div className="mt-4 grid md:grid-cols-2 gap-4">
             <div className="bg-white border border-border rounded-md p-4 space-y-3">
-              <h3 className="font-head font-bold text-sm">Setoran Uang Hari Ini</h3>
+              <h3 className="font-head font-bold text-sm">Setoran Uang & Diskon</h3>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-sm font-medium">Total Cash (Rp)</label><input data-testid="total-cash-input" type="number" min="0" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Total QRIS (Rp)</label><input data-testid="total-qris-input" type="number" min="0" value={qris} onChange={(e) => setQris(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Potongan Diskon (Rp)</label><input data-testid="discount-input" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Bundling 25k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Bundling 29k (jml paket)</label><input data-testid="bundling-29-input" type="number" min="0" value={bundle29} onChange={(e) => setBundle29(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><input data-testid="diskon-partai-input" type="number" min="0" value={partai} onChange={(e) => setPartai(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
+              <div className="text-xs text-muted-foreground bg-slate-50 rounded px-3 py-2" data-testid="total-diskon">Total Diskon: <b className="text-slate-900">{rp(totalDiscount)}</b> <span className="text-[11px]">= Bundling 25k {rp((Number(bundle25) || 0) * 1000)} + Bundling 29k {rp((Number(bundle29) || 0) * 1000)} + Partai {rp(Number(partai) || 0)}</span></div>
             </div>
             <div className="bg-primary text-white rounded-md p-5 flex flex-col justify-between">
               <div className="grid grid-cols-2 gap-3 text-sm">
@@ -127,26 +133,14 @@ export default function Closing() {
         </>
       ) : (
         <div className="space-y-3">
+          <div className="text-sm text-muted-foreground bg-blue-50 border border-blue-100 rounded-md px-4 py-3">Sebagai staff cabang, kamu hanya bisa melihat daftar tanggal closing yang sudah terkirim. Detail keuangan &amp; profit hanya bisa dilihat Owner.</div>
           {history.map((c) => (
-            <div key={c.id} className="bg-white border border-border rounded-md p-5" data-testid={`closing-${c.id}`}>
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="h-10 w-10 rounded-md bg-green-50 text-green-700 flex items-center justify-center"><ClipboardText size={20} weight="bold" /></span>
-                  <div><div className="font-semibold">{c.date}</div><div className="text-xs text-muted-foreground">{c.items.length} SKU • oleh {c.created_by}</div></div>
-                </div>
-                <div className="flex gap-5 text-right">
-                  <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Terjual</div><div className="font-head text-lg font-extrabold">{c.total_sold}</div></div>
-                  <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Omzet</div><div className="font-head text-lg font-extrabold">{rp(c.total_omzet)}</div></div>
-                  <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Profit</div><div className="font-head text-lg font-extrabold text-green-700">{rp(c.profit)}</div></div>
-                  <div><div className="text-xs uppercase tracking-wider text-muted-foreground">Selisih</div><div className={`font-head text-lg font-extrabold ${(c.selisih || 0) === 0 ? "text-muted-foreground" : "text-amber-600"}`}>{rp(c.selisih)}</div></div>
-                </div>
+            <div key={c.id} className="bg-white border border-border rounded-md p-4 flex items-center justify-between" data-testid={`closing-${c.id}`}>
+              <div className="flex items-center gap-3">
+                <span className="h-10 w-10 rounded-md bg-green-50 text-green-700 flex items-center justify-center"><ClipboardText size={20} weight="bold" /></span>
+                <div><div className="font-semibold">{c.date}</div><div className="text-xs text-muted-foreground">{c.sku_count} SKU dilaporkan • oleh {c.created_by}</div></div>
               </div>
-              <div className="mt-3 text-xs text-muted-foreground">Cash {rp(c.total_cash)} • QRIS {rp(c.total_qris)} • Diskon {rp(c.discount)} • Operasional {rp(c.operational_cost)}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</div>
-              <div className="mt-2 grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
-                {c.items.map((it, i) => (
-                  <div key={i} className="text-xs bg-slate-50 rounded px-2 py-1.5 flex justify-between"><span className="truncate mr-2">{it.name}</span><span className="tabular-nums text-muted-foreground whitespace-nowrap">awal {it.opening} +{it.refilled} → {it.closing} = <b className="text-green-700">{it.sold}</b></span></div>
-                ))}
-              </div>
+              <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">Terkirim</span>
             </div>
           ))}
           {history.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Belum ada riwayat closing.</div>}

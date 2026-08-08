@@ -53,7 +53,7 @@ export default function Dashboard() {
                 <StatCard label="Refill Menunggu" value={d.pending_refills} icon={ArrowsClockwise} tone="amber" />
                 <StatCard label="Sedang Serah Terima" value={d.in_transit} icon={Truck} tone="blue" />
                 <StatCard label="Stok Menipis (≤5)" value={d.low_stock} icon={WarningCircle} tone="red" />
-                <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" />
+                {isOwner && <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" />}
                 {isOwner && <StatCard label="Omzet Hari Ini" value={rp(d.omzet_today)} icon={Money} tone="green" />}
                 {isOwner && <StatCard label="Profit Hari Ini" value={rp(d.profit_today)} icon={TrendUp} tone="green" />}
                 {isOwner && <StatCard label="Selisih Uang Hari Ini" value={rp(d.selisih_today)} icon={Scales} tone={(d.selisih_today || 0) === 0 ? "default" : "amber"} />}
@@ -66,12 +66,12 @@ export default function Dashboard() {
                     <tr>
                       <th className="text-left px-4 py-3">Cabang</th>
                       <th className="text-right px-4 py-3">Total Stok</th>
-                      <th className="text-right px-4 py-3">Terjual</th>
+                      {isOwner && <th className="text-right px-4 py-3">Terjual</th>}
                       {isOwner && <th className="text-right px-4 py-3">Omzet</th>}
                       {isOwner && <th className="text-right px-4 py-3">Profit</th>}
                       {isOwner && <th className="text-right px-4 py-3">Selisih</th>}
                       <th className="text-center px-4 py-3">Refill Aktif</th>
-                      <th className="text-center px-4 py-3">Closing</th>
+                      {isOwner && <th className="text-center px-4 py-3">Closing</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -79,12 +79,12 @@ export default function Dashboard() {
                       <tr key={b.branch_id} onClick={() => nav("/branch-stock")} className="border-t border-border hover:bg-slate-50 transition-colors cursor-pointer" data-testid={`branch-summary-${b.branch_id}`}>
                         <td className="px-4 py-3 font-medium">{b.name}</td>
                         <td className="px-4 py-3 text-right tabular-nums">{b.stock}</td>
-                        <td className="px-4 py-3 text-right tabular-nums">{b.sold}</td>
+                        {isOwner && <td className="px-4 py-3 text-right tabular-nums">{b.sold}</td>}
                         {isOwner && <td className="px-4 py-3 text-right tabular-nums">{rp(b.omzet)}</td>}
                         {isOwner && <td className="px-4 py-3 text-right tabular-nums font-semibold text-green-700">{rp(b.profit)}</td>}
                         {isOwner && <td className={`px-4 py-3 text-right tabular-nums font-semibold ${(b.selisih || 0) === 0 ? "text-muted-foreground" : "text-amber-600"}`}>{rp(b.selisih)}</td>}
                         <td className="px-4 py-3 text-center">{b.active_refills > 0 ? <span className="inline-flex px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800">{b.active_refills} aktif</span> : <span className="text-muted-foreground">-</span>}</td>
-                        <td className="px-4 py-3 text-center">{b.closed ? <span className="inline-flex items-center gap-1 text-green-700 text-xs font-semibold"><CheckCircle size={14} weight="bold" /> Sudah</span> : <span className="text-muted-foreground text-xs">Belum</span>}</td>
+                        {isOwner && <td className="px-4 py-3 text-center">{b.closed ? <span className="inline-flex items-center gap-1 text-green-700 text-xs font-semibold"><CheckCircle size={14} weight="bold" /> Sudah</span> : <span className="text-muted-foreground text-xs">Belum</span>}</td>}
                       </tr>
                     ))}
                   </tbody>
