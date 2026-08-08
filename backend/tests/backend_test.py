@@ -483,3 +483,144 @@ class TestDashboardSelisih:
         assert isinstance(d["branches"], list)
         for b in d["branches"]:
             assert "selisih" in b, f"branches[] missing 'selisih' key"
+
+
+# ---------------- User Management (Owner-only) ----------------
+class TestUserManagement:
+    def test_list_users_owner_only(self, owner_h, admin_h, staff1_h):
+        assert requests.get(f"{API}/users", headers=owner_h).status_code == 200
+        assert requests.get(f"{API}/users", headers=admin_h).status_code == 403
+        assert requests.get(f"{API}/users", headers=staff1_h).status_code == 403
+
+    def test_users_list_shape(self, owner_h):
+        r = requests.get(f"{API}/users", headers=owner_h)
+        assert r.status_code == 200
+        data = r.json()
+        assert isinstance(data, list) and len(data) >= 7
+        for u in data:
+            assert "id" in u and "email" in u and "role" in u
+            assert "password_hash" not in u  # never leaked
+        emails = [u["email"] for u in data]
+        assert "gagahjayacorp@gmail.com" in emails
+
+    def test_create_branch_staff_requires_branch(self, owner_h):
+        email = f"qa_teststaff_{uuid.uuid4().hex[:6]}@example.com"
+        # missing branch -> 400
+        r = requests.post(f"{API}/users", headers=owner_h, json={
+            "email": email, "password": "test1234", "name": "QA Staff", "role": "branch_staff"
+        })
+        assert r.status_code == 400
+
+    def test_create_and_delete_branch_staff(self, owner_h):
+        email = f"qa_teststaff_{uuid.uuid4().hex[:6]}@example.com"
+        r = requests.post(f"{API}/users", headers=owner_h, json={
+            "email": email, "password": "test1234", "name": "QA Staff",
+            "role": "branch_staff", "branch_id": "branch-1"
+        })
+        assert r.status_code == 200, r.text
+        created = r.json()
+        assert created["email"] == email
+        assert created["branch_id"] == "branch-1"
+        assert created["branch_name"]  # populated from real branch record
+        uid = created["id"]
+
+        # GET verify persistence
+        users = requests.get(f"{API}/users", headers=owner_h).json()
+        assert any(u["id"] == uid for u in users)
+
+        # Duplicate email -> 400
+        r2 = requests.post(f"{API}/users", headers=owner_h, json={
+            "email": email, "password": "test1234", "name": "Dup", "role": "branch_staff", "branch_id": "branch-1"
+        })
+        assert r2.status_code == 400
+
+        # Short password -> 400
+        r3 = requests.post(f"{API}/users", headers=owner_h, json={
+            "email": f"qa_short_{uuid.uuid4().hex[:6]}@example.com", "password": "12",
+            "name": "X", "role": "branch_staff", "branch_id": "branch-1"
+        })
+        assert r3.status_code == 400
+
+        # Update: change branch + name
+        r4 = requests.put(f"{API}/users/{uid}", headers=owner_h, json={
+            "name": "QA Staff Renamed", "role": "branch_staff", "branch_id": "branch-2"
+        })
+        assert r4.status_code == 200
+        upd = r4.json()
+        assert upd["name"] == "QA Staff Renamed"
+        assert upd["branch_id"] == "branch-2"
+
+        # Delete
+        r5 = requests.delete(f"{API}/users/{uid}", headers=owner_h)
+        assert r5.status_code == 200
+        users2 = requests.get(f"{API}/users", headers=owner_h).json()
+        assert not any(u["id"] == uid for u in users2)
+
+    def test_create_admin_gudang_no_branch(self, owner_h):
+        email = f"qa_testadmin_{uuid.uuid4().hex[:6]}@example.com"
+        r = requests.post(f"{API}/users", headers=owner_h, json={
+            "email": email, "password": "test1234", "name": "QA Admin", "role": "warehouse_admin"
+        })
+        assert r.status_code == 200, r.text
+        uid = r.json()["id"]
+        assert r.json()["branch_id"] is None
+        # cleanup
+        requests.delete(f"{API}/users/{uid}", headers=owner_h)
+
+    def test_cannot_edit_or_delete_owner(self, owner_h):
+        users = requests.get(f"{API}/users", headers=owner_h).json()
+        owner_user = next(u for u in users if u["role"] == "owner")
+        r = requests.put(f"{API}/users/{owner_user['id']}", headers=owner_h, json={"name": "Hacked"})
+        assert r.status_code == 400
+        r2 = requests.delete(f"{API}/users/{owner_user['id']}", headers=owner_h)
+        assert r2.status_code == 400
+
+
+# ---------------- Branch Management (Owner-only) ----------------
+class TestBranchManagement:
+    def test_create_edit_delete_branch(self, owner_h):
+        name = f"QA Test Cabang {uuid.uuid4().hex[:6]}"
+        r = requests.post(f"{API}/branches", headers=owner_h, json={"name": name, "code": "QATST"})
+        assert r.status_code == 200, r.text
+        created = r.json()
+        bid = created["id"]
+        assert created["name"] == name
+        # list
+        lst = requests.get(f"{API}/branches", headers=owner_h).json()
+        assert any(b["id"] == bid for b in lst)
+        # edit
+        r2 = requests.put(f"{API}/branches/{bid}", headers=owner_h,
+                          json={"name": name + " Edited", "code": "QATST2"})
+        assert r2.status_code == 200
+        assert r2.json()["name"] == name + " Edited"
+        # delete (no users assigned)
+        r3 = requests.delete(f"{API}/branches/{bid}", headers=owner_h)
+        assert r3.status_code == 200
+
+    def test_cannot_delete_branch_with_users(self, owner_h):
+        # branch-1 has staff cabang1 assigned
+        r = requests.delete(f"{API}/branches/branch-1", headers=owner_h)
+        assert r.status_code == 400
+        assert "user" in r.json().get("detail", "").lower()
+
+    def test_rbac_branches_management(self, admin_h, staff1_h):
+        # POST/PUT/DELETE only owner
+        r1 = requests.post(f"{API}/branches", headers=admin_h, json={"name": "X"})
+        assert r1.status_code == 403
+        r2 = requests.post(f"{API}/branches", headers=staff1_h, json={"name": "X"})
+        assert r2.status_code == 403
+
+
+# ---------------- Barang Minus (Profit Report) ----------------
+class TestBarangMinus:
+    def test_owner_can_list_closings(self, owner_h):
+        # Simple smoke: profit page relies on GET /api/closings?date=today
+        from datetime import date
+        r = requests.get(f"{API}/closings", headers=owner_h, params={"date": date.today().isoformat()})
+        assert r.status_code == 200
+        assert isinstance(r.json(), list)
+        # each closing item has 'sold' field (frontend uses it.sold < 0)
+        for c in r.json():
+            for it in c.get("items", []):
+                assert "sold" in it
+

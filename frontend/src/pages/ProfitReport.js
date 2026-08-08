@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { ChartLineUp, TrendUp, Money, Scales, PencilSimple } from "@phosphor-icons/react";
+import { ChartLineUp, TrendUp, Money, Scales, PencilSimple, WarningOctagon } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
@@ -86,6 +86,42 @@ export default function ProfitReport() {
           </tbody>
         </table>
       </div>
+
+      {(() => {
+        const minus = [];
+        rows.forEach((c) => c.items.forEach((it) => { if ((it.sold ?? 0) < 0) minus.push({ ...it, branch_name: c.branch_name, date: c.date }); }));
+        if (minus.length === 0) return null;
+        return (
+          <div className="mt-8" data-testid="minus-section">
+            <div className="flex items-center gap-2 mb-3">
+              <WarningOctagon size={22} weight="fill" className="text-red-600" />
+              <h2 className="font-head text-lg font-bold">Barang Minus (Stok Fisik Melebihi Ketersediaan)</h2>
+              <span className="ml-1 inline-flex px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold" data-testid="minus-count">{minus.length}</span>
+            </div>
+            <p className="text-sm text-muted-foreground mb-3">Sisa fisik yang dilaporkan lebih besar dari stok yang tersedia (Stok Awal + Refill). Perlu dicek — kemungkinan salah input atau ada barang masuk yang belum tercatat.</p>
+            <div className="bg-white border border-red-200 rounded-md overflow-x-auto">
+              <table className="w-full text-sm min-w-[640px]">
+                <thead className="bg-red-50 text-red-700 text-xs uppercase tracking-wider">
+                  <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Barang</th><th className="text-right px-4 py-3">Stok Awal</th><th className="text-right px-4 py-3">Refill</th><th className="text-right px-4 py-3">Sisa Fisik</th><th className="text-right px-4 py-3">Minus</th></tr>
+                </thead>
+                <tbody>
+                  {minus.map((m, i) => (
+                    <tr key={i} className="border-t border-red-100 hover:bg-red-50/50 transition-colors" data-testid={`minus-row-${i}`}>
+                      <td className="px-4 py-3 font-medium">{m.branch_name}</td>
+                      <td className="px-4 py-3 tabular-nums text-muted-foreground">{m.date}</td>
+                      <td className="px-4 py-3">{m.name}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{m.opening}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{m.refilled}</td>
+                      <td className="px-4 py-3 text-right tabular-nums">{m.closing}</td>
+                      <td className="px-4 py-3 text-right tabular-nums font-bold text-red-600">{m.sold}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })()}
 
       <h2 className="font-head text-lg font-bold mt-8 mb-3">Detail &amp; Koreksi Closing</h2>
       <div className="space-y-3">

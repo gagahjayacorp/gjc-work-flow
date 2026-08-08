@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
   House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText,
-  Storefront, SignOut, List, X, ChartLineUp, Wallet,
+  Storefront, SignOut, List, X, ChartLineUp, Wallet, UsersThree, Buildings,
 } from "@phosphor-icons/react";
 
 const NAV = [
@@ -16,6 +16,8 @@ const NAV = [
   { to: "/products", label: "Produk / SKU", icon: Package, roles: ["owner", "warehouse_admin"] },
   { to: "/opex", label: "Biaya Operasional", icon: Wallet, roles: ["owner"] },
   { to: "/profit", label: "Laporan Profit", icon: ChartLineUp, roles: ["owner"] },
+  { to: "/users", label: "Manajemen User", icon: UsersThree, roles: ["owner"] },
+  { to: "/branches", label: "Manajemen Cabang", icon: Buildings, roles: ["owner"] },
 ];
 
 const ROLE_LABEL = { owner: "Owner", warehouse_admin: "Admin Gudang", branch_staff: "Staff Cabang" };
