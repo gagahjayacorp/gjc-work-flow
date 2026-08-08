@@ -1,41 +1,37 @@
-# PRD — StokFlow (Gagah Jaya Inventory Tool)
+# StokFlow — PRD
 
-## Problem Statement (original, Bahasa Indonesia)
-Usaha kecil: 1 gudang utama + admin gudang. Barang dari supplier masuk hanya lewat gudang utama, lalu didistribusikan ke 5 cabang (tiap cabang 1 staff). Stok cabang hanya bisa ditambah dari gudang. Kebutuhan krusial: monitoring pergerakan barang. ~130+ SKU. Stok awal cabang = stok akhir closing hari sebelumnya. Sepanjang hari cabang minta refill beberapa SKU (2-3x/hari). Saat closing, staff lapor sisa stok real per SKU. Sold = stok awal + total refill hari berjalan − sisa stok akhir. Lanjutan nanti: pembukuan omzet dst.
+## Problem Statement
+Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang. Barang masuk dari supplier hanya lewat gudang utama, lalu didistribusikan ke cabang via proses refill + serah terima. Stok awal cabang = stok akhir closing hari sebelumnya. Sold = stok awal + total refill hari ini − sisa stok closing. Lanjutan: pembukuan omzet & profit.
 
 ## Architecture
-- Backend: FastAPI + MongoDB (motor), all routes under `/api`. Single `server.py`.
-- Frontend: React (CRA/craco) + Tailwind + shadcn/ui + Phosphor icons + sonner.
-- Auth: custom JWT (httpOnly cookies), bcrypt. Roles: `warehouse_admin`, `branch_staff`.
-- Theme: light/clean, Manrope (headings) + Inter (body), primary blue.
+- Backend: FastAPI + MongoDB (motor). JWT httpOnly cookie auth (bcrypt).
+- Frontend: React (CRA + craco), Tailwind, shadcn/ui, Phosphor icons, sonner. Light "Terang & bersih" theme.
+- Roles (RBAC): owner, warehouse_admin (Admin Gudang), branch_staff (Staff Cabang).
 
-## Personas
-- Admin Gudang: kelola SKU, catat barang masuk, proses refill/serah terima, lihat semua cabang.
-- Staff Cabang: ajukan refill, terima/konfirmasi serah terima, input closing harian, lihat cabang sendiri saja.
+## User Personas
+- Owner: lihat semua cabang + gudang + laporan profit harian.
+- Admin Gudang: kelola SKU, barang masuk, stok gudang, proses & kirim refill.
+- Staff Cabang: ajukan refill, konfirmasi terima, input closing harian (hanya cabang sendiri).
 
-## Data Model (collections)
-users, branches (branch-1..5), products, warehouse_stock {product_id, qty}, branch_stock {branch_id, product_id, qty}, inbounds, refills {status, items[{requested/shipped/received_qty}], history}, closings {items[{opening,refilled,closing,sold}], total_sold}.
-
-## Refill handover flow
-pending (staff ajukan) → shipped (admin set qty kirim, adjust bila kurang; STOK BELUM bergerak) → confirm (staff cek & konfirmasi → gudang −received, cabang +received, status completed) | dispute (staff lapor selisih → disputed → admin adjust & kirim ulang). Reject tersedia untuk pending.
-
-## Closing calculation
-opening = current_branch_stock − refilled_today; sold = current_branch_stock − closing_reported; branch_stock diset ke closing_reported.
+## Core Requirements (static)
+- Barang masuk supplier -> gudang utama.
+- Refill handover: staff request -> admin ship (bisa adjust qty) -> staff konfirmasi terima (atau dispute -> admin adjust ulang) -> stok pindah HANYA saat konfirmasi. Multi refill/hari didukung.
+- Closing harian: input sisa stok fisik; Sold, Omzet (sold*harga), Profit (omzet - diskon - operasional) dihitung otomatis.
+- Produk: kategori + harga jual; tiap varian = SKU unik. List alfabet (collation case-insensitive).
 
 ## Implemented (2026-08-08)
-- JWT auth + RBAC (admin all branches, staff own only) — verified.
-- Produk/SKU CRUD, list alfabet case-insensitive.
-- Barang Masuk (inbound) → nambah stok gudang.
-- Stok Gudang & Stok Cabang views.
-- Refill full handover flow + dispute loop + history — stock conservation verified.
-- Closing harian dengan perhitungan Sold + riwayat.
-- Dashboard stats per role.
-- Seeded: admin, 5 staff, 5 branches, ~35 sample SKU.
+- Auth 3 role + seed (owner, admin gudang, 5 staff cabang).
+- Produk/SKU CRUD + kategori + harga + search/filter kategori.
+- Barang masuk (inbound) -> nambah stok gudang.
+- Stok gudang & stok cabang (RBAC).
+- Refill full handover flow + riwayat proses + status badge.
+- Closing harian (mobile-friendly, search + filter kategori, omzet/profit live) + riwayat.
+- Dashboard Owner (stat + ringkasan per cabang + profit) & Admin Gudang & Staff.
+- Laporan Profit harian per cabang (owner).
+- Tested: backend 22/23 (1 minor sort, fixed via collation), frontend 100% flows.
 
-## Backlog (next)
-- P1: Import massal SKU via Excel/CSV (user punya 130+ di spreadsheet).
-- P1: Pembukuan omzet / laporan penjualan (omzet dari sold × harga).
-- P2: Harga jual & harga modal per SKU, margin.
-- P2: Laporan/eksport (PDF/Excel) closing & pergerakan barang.
-- P2: Grafik tren penjualan & stok menipis alert.
-- P2: Manajemen user/cabang dari UI.
+## Backlog / Next
+- P1: Notifikasi realtime saat ada refill request / barang sampai.
+- P1: Import massal SKU via Excel/CSV (130+ produk).
+- P2: Export laporan profit (PDF/Excel), grafik tren omzet.
+- P2: Harga modal (HPP) untuk profit kotor akurat; multi-warehouse.

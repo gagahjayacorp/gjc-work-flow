@@ -205,7 +205,7 @@ async def list_branches(user: dict = Depends(get_current_user)):
 @api.get("/products")
 async def list_products(include_inactive: bool = False, user: dict = Depends(get_current_user)):
     q = {} if include_inactive else {"active": True}
-    return await db.products.find(q, {"_id": 0}).sort("name", 1).to_list(2000)
+    return await db.products.find(q, {"_id": 0}).collation({"locale": "en", "strength": 2}).sort("name", 1).to_list(2000)
 
 @api.get("/categories")
 async def list_categories(user: dict = Depends(get_current_user)):
