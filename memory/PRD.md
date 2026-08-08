@@ -57,7 +57,16 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Multi-select SKU (checkbox + select-all) + bulk delete via POST /api/products/bulk-delete (hapus produk + stok terkait). Staff diblok 403.
 - Form Closing cabang kembali menampilkan Omzet: kolom Omzet per SKU + "Omzet Hari Berjalan" di ringkasan. Profit & Selisih tetap disembunyikan dari staff.
 
+## Implemented (2026-08-08 — update 6)
+- Manajemen User (Owner only, /users): CRUD Admin Gudang & Staff Cabang, set/ubah password, penugasan Staff ke cabang. Akun Owner terkunci (tak bisa diedit/hapus). Validasi: staff wajib cabang, email unik, password ≥4.
+- Manajemen Cabang (Owner only, /branches): tambah/ubah/hapus cabang. Hapus diblok jika masih ada user tertugas.
+- Laporan Profit: section "Barang Minus" — daftar cabang, tanggal, barang, stok awal, refill, sisa fisik, dan jumlah minus (sold<0) bila sisa fisik melebihi ketersediaan. Section otomatis tersembunyi bila tak ada data minus.
+- RBAC: menu & route /users /branches hanya untuk Owner (admin gudang & staff diblok). Terverifikasi testing agent (iteration_4, 100% fitur baru lulus).
+
 ## Backlog / Next
+- P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
+- P1: Export Laporan Profit Harian & OPEX ke PDF/Excel.
+- P2: Breakdown 3 jenis diskon (Bundling 25k, Bundling 29k, Partai) di laporan Owner.
 - P1: Notifikasi realtime saat ada refill request / barang sampai.
 - P1: Import massal SKU via Excel/CSV (130+ produk).
 - P2: Export laporan profit (PDF/Excel), grafik tren omzet.
