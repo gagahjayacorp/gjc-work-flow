@@ -14,7 +14,7 @@ from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, Depend
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from bson import ObjectId
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import List, Optional
 
 mongo_url = os.environ['MONGO_URL']
@@ -74,13 +74,20 @@ async def get_current_user(request: Request) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-def require_admin(user: dict):
-    if user.get("role") != "warehouse_admin":
-        raise HTTPException(status_code=403, detail="Hanya admin gudang yang punya akses")
+def is_warehouse_side(user: dict) -> bool:
+    return user.get("role") in ("owner", "warehouse_admin")
+
+def require_warehouse(user: dict):
+    if not is_warehouse_side(user):
+        raise HTTPException(status_code=403, detail="Akses khusus gudang/owner")
 
 def require_staff(user: dict):
     if user.get("role") != "branch_staff":
         raise HTTPException(status_code=403, detail="Hanya staff cabang yang punya akses")
+
+def require_owner(user: dict):
+    if user.get("role") != "owner":
+        raise HTTPException(status_code=403, detail="Akses khusus owner")
 
 # ---------------- Models ----------------
 class LoginBody(BaseModel):
@@ -90,7 +97,9 @@ class LoginBody(BaseModel):
 class ProductBody(BaseModel):
     name: str
     sku_code: Optional[str] = ""
+    category: Optional[str] = "Umum"
     unit: Optional[str] = "pcs"
+    price: float = 0
     active: bool = True
 
 class InboundItem(BaseModel):
@@ -124,7 +133,7 @@ class ReceiveItem(BaseModel):
     received_qty: int
 
 class ReceiveBody(BaseModel):
-    action: str  # 'confirm' | 'dispute'
+    action: str
     note: Optional[str] = ""
     items: List[ReceiveItem]
 
@@ -134,6 +143,8 @@ class ClosingItem(BaseModel):
 
 class ClosingBody(BaseModel):
     date: Optional[str] = None
+    discount: float = 0
+    operational_cost: float = 0
     items: List[ClosingItem]
 
 # ---------------- Auth endpoints ----------------
@@ -143,15 +154,17 @@ def set_auth_cookies(response: Response, uid: str, email: str):
     response.set_cookie("access_token", at, httponly=True, secure=True, samesite="none", max_age=43200, path="/")
     response.set_cookie("refresh_token", rt, httponly=True, secure=True, samesite="none", max_age=604800, path="/")
 
+def public_user(user: dict) -> dict:
+    return {"id": str(user["_id"]) if "_id" in user else user.get("id"), "email": user["email"], "name": user["name"], "role": user["role"], "branch_id": user.get("branch_id"), "branch_name": user.get("branch_name")}
+
 @api.post("/auth/login")
 async def login(body: LoginBody, response: Response):
     email = body.email.strip().lower()
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Email atau password salah")
-    uid = str(user["_id"])
-    set_auth_cookies(response, uid, email)
-    return {"id": uid, "email": email, "name": user["name"], "role": user["role"], "branch_id": user.get("branch_id"), "branch_name": user.get("branch_name")}
+    set_auth_cookies(response, str(user["_id"]), email)
+    return public_user(user)
 
 @api.post("/auth/logout")
 async def logout(response: Response):
@@ -192,11 +205,16 @@ async def list_branches(user: dict = Depends(get_current_user)):
 @api.get("/products")
 async def list_products(include_inactive: bool = False, user: dict = Depends(get_current_user)):
     q = {} if include_inactive else {"active": True}
-    return await db.products.find(q, {"_id": 0}).sort("name", 1).to_list(1000)
+    return await db.products.find(q, {"_id": 0}).sort("name", 1).to_list(2000)
+
+@api.get("/categories")
+async def list_categories(user: dict = Depends(get_current_user)):
+    cats = await db.products.distinct("category", {"active": True})
+    return sorted([c for c in cats if c])
 
 @api.post("/products")
 async def create_product(body: ProductBody, user: dict = Depends(get_current_user)):
-    require_admin(user)
+    require_warehouse(user)
     doc = body.model_dump()
     doc["id"] = str(uuid.uuid4())
     doc["created_at"] = now_iso()
@@ -206,7 +224,7 @@ async def create_product(body: ProductBody, user: dict = Depends(get_current_use
 
 @api.put("/products/{pid}")
 async def update_product(pid: str, body: ProductBody, user: dict = Depends(get_current_user)):
-    require_admin(user)
+    require_warehouse(user)
     await db.products.update_one({"id": pid}, {"$set": body.model_dump()})
     return await db.products.find_one({"id": pid}, {"_id": 0})
 
@@ -220,28 +238,31 @@ async def adjust_branch(branch_id: str, product_id: str, delta: int):
 async def set_branch_stock(branch_id: str, product_id: str, qty: int):
     await db.branch_stock.update_one({"branch_id": branch_id, "product_id": product_id}, {"$set": {"qty": qty}}, upsert=True)
 
+async def product_map():
+    return {p["id"]: p for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
+
 async def stock_with_products(rows: list):
-    prods = {p["id"]: p for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
+    prods = await product_map()
     out = []
     for r in rows:
         p = prods.get(r["product_id"])
         if not p:
             continue
-        out.append({"product_id": r["product_id"], "name": p["name"], "sku_code": p.get("sku_code", ""), "unit": p.get("unit", "pcs"), "qty": r.get("qty", 0)})
+        out.append({"product_id": r["product_id"], "name": p["name"], "category": p.get("category", "Umum"), "sku_code": p.get("sku_code", ""), "unit": p.get("unit", "pcs"), "price": p.get("price", 0), "qty": r.get("qty", 0)})
     out.sort(key=lambda x: x["name"].lower())
     return out
 
 # ---------------- Warehouse stock ----------------
 @api.get("/warehouse/stock")
 async def warehouse_stock(user: dict = Depends(get_current_user)):
-    require_admin(user)
+    require_warehouse(user)
     rows = await db.warehouse_stock.find({}, {"_id": 0}).to_list(2000)
     return await stock_with_products(rows)
 
-# ---------------- Inbound (barang masuk) ----------------
+# ---------------- Inbound ----------------
 @api.post("/inbounds")
 async def create_inbound(body: InboundBody, user: dict = Depends(get_current_user)):
-    require_admin(user)
+    require_warehouse(user)
     doc = {"id": str(uuid.uuid4()), "supplier": body.supplier, "date": body.date or today_str(), "note": body.note,
            "items": [i.model_dump() for i in body.items], "created_by": user["name"], "created_at": now_iso()}
     for it in body.items:
@@ -252,12 +273,12 @@ async def create_inbound(body: InboundBody, user: dict = Depends(get_current_use
 
 @api.get("/inbounds")
 async def list_inbounds(user: dict = Depends(get_current_user)):
-    require_admin(user)
-    prods = {p["id"]: p["name"] for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
+    require_warehouse(user)
+    prods = await product_map()
     rows = await db.inbounds.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     for r in rows:
         for it in r["items"]:
-            it["name"] = prods.get(it["product_id"], "?")
+            it["name"] = prods.get(it["product_id"], {}).get("name", "?")
     return rows
 
 # ---------------- Branch stock ----------------
@@ -268,10 +289,10 @@ async def branch_stock(branch_id: str, user: dict = Depends(get_current_user)):
     rows = await db.branch_stock.find({"branch_id": branch_id}, {"_id": 0}).to_list(2000)
     return await stock_with_products(rows)
 
-# ---------------- Refills (handover flow) ----------------
-async def enrich_refill(r: dict, prods: dict):
+# ---------------- Refills ----------------
+def enrich_refill(r: dict, prods: dict):
     for it in r.get("items", []):
-        it["name"] = prods.get(it["product_id"], "?")
+        it["name"] = prods.get(it["product_id"], {}).get("name", "?")
     return r
 
 @api.post("/refills")
@@ -294,10 +315,10 @@ async def list_refills(status: Optional[str] = None, user: dict = Depends(get_cu
         q["branch_id"] = user["branch_id"]
     if status:
         q["status"] = status
-    prods = {p["id"]: p["name"] for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
+    prods = await product_map()
     rows = await db.refills.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
     for r in rows:
-        await enrich_refill(r, prods)
+        enrich_refill(r, prods)
     return rows
 
 @api.get("/refills/{rid}")
@@ -307,13 +328,12 @@ async def get_refill(rid: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
     if user["role"] == "branch_staff" and r["branch_id"] != user["branch_id"]:
         raise HTTPException(status_code=403, detail="Akses ditolak")
-    prods = {p["id"]: p["name"] for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
-    await enrich_refill(r, prods)
+    enrich_refill(r, await product_map())
     return r
 
 @api.put("/refills/{rid}/ship")
 async def ship_refill(rid: str, body: ShipBody, user: dict = Depends(get_current_user)):
-    require_admin(user)
+    require_warehouse(user)
     r = await db.refills.find_one({"id": rid})
     if not r:
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
@@ -330,7 +350,7 @@ async def ship_refill(rid: str, body: ShipBody, user: dict = Depends(get_current
 
 @api.put("/refills/{rid}/reject")
 async def reject_refill(rid: str, user: dict = Depends(get_current_user)):
-    require_admin(user)
+    require_warehouse(user)
     r = await db.refills.find_one({"id": rid})
     if not r or r["status"] != "pending":
         raise HTTPException(status_code=400, detail="Tidak bisa ditolak")
@@ -357,7 +377,6 @@ async def receive_refill(rid: str, body: ReceiveBody, user: dict = Depends(get_c
         hist.append({"status": "disputed", "by": user["name"], "at": now_iso(), "note": body.note})
         await db.refills.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
     else:
-        # confirm -> post stock using received_qty
         for it in r["items"]:
             qty = it.get("received_qty") or 0
             if qty > 0:
@@ -373,95 +392,134 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     require_staff(user)
     d = body.date or today_str()
     branch_id = user["branch_id"]
-    # refilled today per product (completed refills on date d)
     refilled = {}
     async for r in db.refills.find({"branch_id": branch_id, "status": "completed", "completed_date": d}):
         for it in r["items"]:
             refilled[it["product_id"]] = refilled.get(it["product_id"], 0) + (it.get("received_qty") or 0)
     stock_rows = {s["product_id"]: s.get("qty", 0) for s in await db.branch_stock.find({"branch_id": branch_id}).to_list(2000)}
-    prods = {p["id"]: p["name"] for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
+    prods = await product_map()
     items = []
     total_sold = 0
+    total_omzet = 0.0
     for ci in body.items:
+        p = prods.get(ci.product_id, {})
+        price = p.get("price", 0)
         current = stock_rows.get(ci.product_id, 0)
         ref = refilled.get(ci.product_id, 0)
         opening = current - ref
         sold = current - ci.closing_qty
-        items.append({"product_id": ci.product_id, "name": prods.get(ci.product_id, "?"), "opening": opening, "refilled": ref, "closing": ci.closing_qty, "sold": sold})
+        omzet = sold * price
+        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "opening": opening, "refilled": ref, "closing": ci.closing_qty, "sold": sold, "omzet": omzet})
         total_sold += sold
+        total_omzet += omzet
         await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
+    profit = total_omzet - (body.discount or 0) - (body.operational_cost or 0)
     doc = {"id": str(uuid.uuid4()), "branch_id": branch_id, "branch_name": user.get("branch_name"), "date": d,
-           "items": items, "total_sold": total_sold, "created_by": user["name"], "created_at": now_iso()}
+           "items": items, "total_sold": total_sold, "total_omzet": total_omzet,
+           "discount": body.discount or 0, "operational_cost": body.operational_cost or 0, "profit": profit,
+           "created_by": user["name"], "created_at": now_iso()}
     await db.closings.insert_one(doc)
     doc.pop("_id", None)
     return doc
 
 @api.get("/closings")
-async def list_closings(user: dict = Depends(get_current_user)):
+async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = None, user: dict = Depends(get_current_user)):
     q = {}
     if user["role"] == "branch_staff":
         q["branch_id"] = user["branch_id"]
-    return await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(500)
+    elif branch_id:
+        q["branch_id"] = branch_id
+    if date:
+        q["date"] = date
+    return await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
 
 # ---------------- Dashboard ----------------
 @api.get("/dashboard")
 async def dashboard(user: dict = Depends(get_current_user)):
     total_skus = await db.products.count_documents({"active": True})
-    if user["role"] == "warehouse_admin":
-        wh_rows = await db.warehouse_stock.find({}).to_list(2000)
-        wh_total = sum(r.get("qty", 0) for r in wh_rows)
-        pending = await db.refills.count_documents({"status": "pending"})
-        shipping = await db.refills.count_documents({"status": {"$in": ["shipped", "disputed"]}})
-        low = len([r for r in wh_rows if r.get("qty", 0) <= 5])
-        sold_today = 0
-        async for c in db.closings.find({"date": today_str()}):
-            sold_today += c.get("total_sold", 0)
-        return {"role": user["role"], "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending, "in_transit": shipping, "low_stock": low, "sold_today": sold_today}
-    else:
+    role = user["role"]
+    if role == "branch_staff":
         bid = user["branch_id"]
         br_rows = await db.branch_stock.find({"branch_id": bid}).to_list(2000)
         br_total = sum(r.get("qty", 0) for r in br_rows)
         pending = await db.refills.count_documents({"branch_id": bid, "status": "pending"})
         to_receive = await db.refills.count_documents({"branch_id": bid, "status": "shipped"})
-        sold_today = 0
+        sold_today = omzet_today = profit_today = 0
         async for c in db.closings.find({"branch_id": bid, "date": today_str()}):
-            sold_today += c.get("total_sold", 0)
-        return {"role": user["role"], "total_skus": total_skus, "branch_total": br_total, "pending_refills": pending, "to_receive": to_receive, "sold_today": sold_today}
+            sold_today += c.get("total_sold", 0); omzet_today += c.get("total_omzet", 0); profit_today += c.get("profit", 0)
+        return {"role": role, "total_skus": total_skus, "branch_total": br_total, "pending_refills": pending, "to_receive": to_receive, "sold_today": sold_today, "omzet_today": omzet_today, "profit_today": profit_today}
+
+    # owner / warehouse_admin (whole business)
+    wh_rows = await db.warehouse_stock.find({}).to_list(2000)
+    wh_total = sum(r.get("qty", 0) for r in wh_rows)
+    pending = await db.refills.count_documents({"status": "pending"})
+    shipping = await db.refills.count_documents({"status": {"$in": ["shipped", "disputed"]}})
+    low = len([r for r in wh_rows if r.get("qty", 0) <= 5])
+    sold_today = omzet_today = profit_today = 0
+    branches = await db.branches.find({}, {"_id": 0}).sort("name", 1).to_list(100)
+    branch_stats = []
+    stock_by_branch = {}
+    for s in await db.branch_stock.find({}).to_list(5000):
+        stock_by_branch[s["branch_id"]] = stock_by_branch.get(s["branch_id"], 0) + s.get("qty", 0)
+    today_close = {}
+    async for c in db.closings.find({"date": today_str()}):
+        b = c["branch_id"]
+        agg = today_close.setdefault(b, {"sold": 0, "omzet": 0, "profit": 0, "closed": False})
+        agg["sold"] += c.get("total_sold", 0); agg["omzet"] += c.get("total_omzet", 0); agg["profit"] += c.get("profit", 0); agg["closed"] = True
+    for b in branches:
+        agg = today_close.get(b["id"], {"sold": 0, "omzet": 0, "profit": 0, "closed": False})
+        pend_ship = await db.refills.count_documents({"branch_id": b["id"], "status": {"$in": ["pending", "shipped", "disputed"]}})
+        branch_stats.append({"branch_id": b["id"], "name": b["name"], "stock": stock_by_branch.get(b["id"], 0),
+                             "sold": agg["sold"], "omzet": agg["omzet"], "profit": agg["profit"], "closed": agg["closed"], "active_refills": pend_ship})
+        sold_today += agg["sold"]; omzet_today += agg["omzet"]; profit_today += agg["profit"]
+    return {"role": role, "total_skus": total_skus, "warehouse_total": wh_total, "pending_refills": pending,
+            "in_transit": shipping, "low_stock": low, "sold_today": sold_today, "omzet_today": omzet_today,
+            "profit_today": profit_today, "branches": branch_stats}
 
 # ---------------- Seed ----------------
-SAMPLE_PRODUCTS = [
-    "Air Mineral 600ml","Baju Kaos Polos","Beras Premium 5kg","Biskuit Coklat","Buku Tulis 38 Lembar",
-    "Cokelat Batang","Deterjen Bubuk 800g","Gula Pasir 1kg","Indomie Goreng","Kecap Manis 275ml",
-    "Kopi Sachet","Minyak Goreng 2L","Mie Ayam Instan","Pasta Gigi 190g","Pensil 2B",
-    "Roti Tawar","Sabun Mandi Batang","Sampo Sachet","Sarden Kaleng","Sikat Gigi",
-    "Snack Kentang","Susu Kental Manis","Teh Celup","Tepung Terigu 1kg","Tisu Wajah",
-    "Air Mineral 1500ml","Baterai AA","Cutter Kecil","Gunting Sedang","Isolasi Bening",
-    "Kacang Atom","Lem Kertas","Masker Kain","Permen Mint","Rokok Kretek",
+CATALOG = [
+    ("Air Mineral 600ml", "Minuman", 3000), ("Air Mineral 1500ml", "Minuman", 6000),
+    ("Teh Celup", "Minuman", 500), ("Kopi Sachet - Original", "Minuman", 1500),
+    ("Kopi Sachet - Cappuccino", "Minuman", 2000), ("Kopi Sachet - Mocha", "Minuman", 2000),
+    ("Susu Kental Manis", "Minuman", 3000),
+    ("Indomie Goreng", "Makanan", 3500), ("Indomie Kuah Ayam", "Makanan", 3000),
+    ("Mie Ayam Instan", "Makanan", 3000), ("Sarden Kaleng", "Makanan", 12000),
+    ("Roti Tawar", "Makanan", 15000), ("Kecap Manis 275ml", "Makanan", 12000),
+    ("Biskuit Coklat", "Snack", 5000), ("Cokelat Batang", "Snack", 8000),
+    ("Snack Kentang - Original", "Snack", 10000), ("Snack Kentang - BBQ", "Snack", 10000),
+    ("Snack Kentang - Pedas", "Snack", 10000), ("Kacang Atom", "Snack", 6000), ("Permen Mint", "Snack", 1000),
+    ("Beras Premium 5kg", "Sembako", 65000), ("Gula Pasir 1kg", "Sembako", 15000),
+    ("Minyak Goreng 2L", "Sembako", 35000), ("Tepung Terigu 1kg", "Sembako", 12000),
+    ("Buku Tulis 38 Lembar", "ATK", 4000), ("Pensil 2B", "ATK", 2500), ("Pulpen Hitam", "ATK", 3000),
+    ("Isolasi Bening", "ATK", 5000), ("Lem Kertas", "ATK", 6000), ("Gunting Sedang", "ATK", 12000),
+    ("Deterjen Bubuk 800g", "Rumah Tangga", 18000), ("Sabun Mandi Batang", "Rumah Tangga", 4000),
+    ("Sampo Sachet", "Rumah Tangga", 1000), ("Pasta Gigi 190g", "Rumah Tangga", 15000),
+    ("Sikat Gigi", "Rumah Tangga", 8000), ("Tisu Wajah", "Rumah Tangga", 12000),
+    ("Baterai AA", "Rumah Tangga", 10000), ("Masker Kain", "Rumah Tangga", 5000),
 ]
 
 async def seed():
     await db.users.create_index("email", unique=True)
-    # branches
     if await db.branches.count_documents({}) == 0:
         for i in range(1, 6):
             await db.branches.insert_one({"id": f"branch-{i}", "name": f"Cabang {i}", "code": f"CB{i}"})
-    # products
-    if await db.products.count_documents({}) == 0:
-        for name in SAMPLE_PRODUCTS:
-            await db.products.insert_one({"id": str(uuid.uuid4()), "name": name, "sku_code": "", "unit": "pcs", "active": True, "created_at": now_iso()})
-    # admin
-    admin_email = os.environ["ADMIN_EMAIL"].lower()
-    admin_pw = os.environ["ADMIN_PASSWORD"]
-    existing = await db.users.find_one({"email": admin_email})
-    if not existing:
-        await db.users.insert_one({"email": admin_email, "password_hash": hash_password(admin_pw), "name": "Admin Gudang", "role": "warehouse_admin", "branch_id": None, "branch_name": None, "created_at": now_iso()})
-    elif not verify_password(admin_pw, existing["password_hash"]):
-        await db.users.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_pw)}})
-    # staff
+    sample = await db.products.find_one({})
+    if sample is None or "price" not in sample:
+        await db.products.delete_many({})
+        for name, cat, price in CATALOG:
+            await db.products.insert_one({"id": str(uuid.uuid4()), "name": name, "category": cat, "sku_code": "", "unit": "pcs", "price": price, "active": True, "created_at": now_iso()})
+    # users
+    async def ensure_user(email, pw, name, role, branch_id=None, branch_name=None):
+        existing = await db.users.find_one({"email": email})
+        if not existing:
+            await db.users.insert_one({"email": email, "password_hash": hash_password(pw), "name": name, "role": role, "branch_id": branch_id, "branch_name": branch_name, "created_at": now_iso()})
+        elif not verify_password(pw, existing["password_hash"]):
+            await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(pw)}})
+
+    await ensure_user(os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"], "Owner", "owner")
+    await ensure_user("gudang@gagahjaya.com", "gudang123", "Admin Gudang", "warehouse_admin")
     for i in range(1, 6):
-        email = f"cabang{i}@gagahjaya.com"
-        if not await db.users.find_one({"email": email}):
-            await db.users.insert_one({"email": email, "password_hash": hash_password("cabang123"), "name": f"Staff Cabang {i}", "role": "branch_staff", "branch_id": f"branch-{i}", "branch_name": f"Cabang {i}", "created_at": now_iso()})
+        await ensure_user(f"cabang{i}@gagahjaya.com", "cabang123", f"Staff Cabang {i}", "branch_staff", f"branch-{i}", f"Cabang {i}")
 
 @app.on_event("startup")
 async def on_startup():
