@@ -84,6 +84,10 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Dialog mobile fit**: DialogContent (Ajukan Refill & Restok Baru) pakai `grid-cols-[minmax(0,1fr)] w-[95vw]` + wrapper list `min-w-0 overflow-auto` → muat penuh di layar HP 390px, input harga & Qty terjangkau. Diverifikasi testing agent 100% (iteration_9).
 - Padding kontainer utama tetap 16px di HP (teks tidak mepet).
 
+## Implemented (2026-08-09 — update 10: List Produk Fit 1 Layar HP)
+- Semua daftar input produk diubah dari tabel lebar → **baris fleksibel**: nama produk fleksibel (boleh wrap) + info kecil (harga/Sistem/Terjual/Sisa Semalam/Diminta-Dikirim-Diterima) sebagai subjudul + input qty menempel di kanan.
+- Berlaku di: Closing, Ajukan Refill, Restok Pagi, Refill Detail (history/serah terima), Restok Detail. **Tidak ada lagi scroll kiri-kanan** di HP (scrollWidth == clientWidth 390). Diverifikasi testing agent 100% (iteration_10); RefillDetail/RestokDetail dikonfirmasi via code-review (DB preview kosong).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
