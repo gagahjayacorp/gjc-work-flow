@@ -32,8 +32,8 @@ export default function Login() {
         <div className="absolute inset-0 bg-primary/70" />
         <div className="relative z-10 p-12 flex flex-col justify-between h-full text-white">
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-md bg-white/20 flex items-center justify-center"><Warehouse size={20} weight="bold" /></div>
-            <span className="font-head font-extrabold text-xl">StokFlow</span>
+            <img src="/gjc-logo.jpeg" alt="GJC" className="h-10 w-10 rounded-md object-cover bg-black" />
+            <span className="font-head font-extrabold text-xl">GJC Work Flow</span>
           </div>
           <div>
             <h2 className="font-head text-4xl font-extrabold leading-tight tracking-tight">Monitoring pergerakan barang, tanpa ribet.</h2>
@@ -45,8 +45,8 @@ export default function Login() {
       <div className="flex items-center justify-center p-6 lg:p-12 bg-white">
         <form onSubmit={submit} className="w-full max-w-sm" data-testid="login-form">
           <div className="lg:hidden flex items-center gap-2 mb-8">
-            <div className="h-9 w-9 rounded-md bg-primary flex items-center justify-center"><Warehouse size={20} weight="bold" className="text-white" /></div>
-            <span className="font-head font-extrabold text-xl">StokFlow</span>
+            <img src="/gjc-logo.jpeg" alt="GJC" className="h-10 w-10 rounded-md object-cover bg-black" />
+            <span className="font-head font-extrabold text-xl">GJC Work Flow</span>
           </div>
           <h1 className="font-head text-3xl font-extrabold tracking-tight">Masuk</h1>
           <p className="text-muted-foreground mt-1 mb-8">Login pakai akun gudang atau cabang.</p>

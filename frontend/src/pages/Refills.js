@@ -38,7 +38,7 @@ export default function Refills() {
     .filter((p) => p.name.toLowerCase().includes(search.toLowerCase())
       && (pmin === "" || (p.price || 0) >= Number(pmin))
       && (pmax === "" || (p.price || 0) <= Number(pmax)))
-    .sort((a, b) => (a.price || 0) - (b.price || 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name));
   const filters = [["", "Semua"], ["pending", "Menunggu"], ["shipped", "Serah Terima"], ["disputed", "Perlu Adjust"], ["completed", "Selesai"]];
 
   return (

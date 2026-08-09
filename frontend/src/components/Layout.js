@@ -39,10 +39,8 @@ export default function Layout({ children }) {
     <div className="min-h-screen flex bg-[hsl(210,40%,98%)]">
       <aside className={`fixed z-40 inset-y-0 left-0 w-64 bg-white border-r border-border flex flex-col transition-transform duration-200 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="h-16 flex items-center gap-2 px-5 border-b border-border">
-          <div className="h-8 w-8 rounded-md bg-primary flex items-center justify-center">
-            <Warehouse size={18} weight="bold" className="text-white" />
-          </div>
-          <span className="font-head font-extrabold text-lg tracking-tight">StokFlow</span>
+          <img src="/gjc-logo.jpeg" alt="GJC" className="h-9 w-9 rounded-md object-cover bg-black" />
+          <span className="font-head font-extrabold text-lg tracking-tight">GJC Work Flow</span>
         </div>
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {items.map((n) => (

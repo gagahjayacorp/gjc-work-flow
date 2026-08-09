@@ -580,7 +580,7 @@ async def restock_prefill(branch_id: str, user: dict = Depends(get_current_user)
         for it in last.get("items", []):
             last_map[it["product_id"]] = it.get("closing", 0)
     prods = await db.products.find({"active": True}, {"_id": 0}).to_list(3000)
-    prods.sort(key=lambda p: (p.get("price", 0), (p.get("name") or "").lower()))
+    prods.sort(key=lambda p: (p.get("name") or "").lower())
     out = [{"product_id": p["id"], "name": p["name"], "price": p.get("price", 0), "unit": p.get("unit", "pcs"),
             "last_closing_qty": last_map.get(p["id"], 0)} for p in prods]
     return {"branch_id": branch_id, "branch_name": br["name"], "last_closing_date": last.get("date") if last else None, "products": out}

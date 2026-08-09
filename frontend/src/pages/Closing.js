@@ -38,7 +38,7 @@ export default function Closing() {
     .filter((p) => p.name.toLowerCase().includes(q.toLowerCase())
       && (pmin === "" || (p.price || 0) >= Number(pmin))
       && (pmax === "" || (p.price || 0) <= Number(pmax)))
-    .sort((a, b) => (a.price || 0) - (b.price || 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   const totals = Object.entries(closing).reduce((acc, [id, v]) => {
     if (v === "" || v == null) return acc;
