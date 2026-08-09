@@ -1,0 +1,34 @@
+{
+  "summary": "Re-tested Ajukan Refill dialog on mobile 390x844 after iteration_7 fix. The fix (adding min-w-0 to price inputs only) did NOT resolve the overflow. price-max input still extends to right edge 562.75px (dialog is only 370.5px wide), and the Qty Minta input column sits at x=453.75-549.75px — completely outside the visible dialog area and unreachable by the user. Search input (528px) and Note input (528px) are also overflowing beyond the dialog boundary. Page-level horizontal scroll is not triggered because DialogContent clips overflow visually, but the functional bug (Qty column unreachable) persists identically to iteration_7.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Refills.js - Ajukan Refill Dialog (mobile 390px)", "issue": "price-max input overflows dialog: right edge 562.75px vs dialog right edge 380.25px. Qty Minta column inputs (refill-qty-*) render at x~453px, fully clipped/unreachable. Search input and Note input also render at 528px width instead of dialog's ~338px content width.", "selector": "[data-testid='refill-price-max'], [data-testid^='refill-qty-']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Ajukan Refill dialog", "issues": ["Dialog children (grid items) overflow horizontally. Root cause: shadcn DialogContent uses `grid gap-4` layout, and grid items have default `min-width:auto`, so the min-w-[320px] product table and long product names expand the implicit column beyond the dialog width. Adding min-w-0 only to the two price inputs is insufficient — the parent flex wrapper, note div, search input, and product-list wrapper are the actual grid items and they still lack min-w-0."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/refill_dialog_mobile.png"],
+  "action_items": [
+    "Fix Refills.js Ajukan Refill dialog mobile overflow properly. Suggested fixes (any one):",
+    "  Option A (recommended): Add `min-w-0` to every direct child of DialogContent — wrap the note label+input in `<div className=\"min-w-0\">`, add `min-w-0` to the search input, to the `<div className=\"flex gap-2\">` price-input row, and to the `<div className=\"max-h-72 overflow-auto ...\">` product list wrapper.",
+    "  Option B: Override DialogContent's default grid by adding `className=\"... grid-cols-[minmax(0,1fr)]\"` or by wrapping children in `<div className=\"flex flex-col gap-4 min-w-0\">`.",
+    "  Option C: On the product-list wrapper, keep `overflow-auto` but ensure the wrapper itself has `min-w-0 w-full` so the inner min-w-[320px] table triggers horizontal scroll INSIDE it instead of expanding the grid column.",
+    "After fix, verify at 390x844: price-max right edge <= 390, first refill-qty-* input right edge <= 390 (or reachable via inner horizontal scroll of the product list container)."
+  ],
+  "critical_code_review_comments": [
+    "Refills.js line 73: `DialogContent` uses default shadcn grid layout — combined with `min-w-[320px]` on the inner table this reliably breaks any narrow viewport. The min-w-0 pattern must be applied at the grid-item level, not two inputs deep.",
+    "Refills.js: Every input using `w-full` inside DialogContent will misreport width unless the immediate grid-item ancestor has min-w-0.",
+    "Console warning: 'Missing `Description` or `aria-describedby` for DialogContent' — accessibility issue, add DialogDescription."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "0% (single targeted regression failed)"},
+  "test_credentials": "cabang1@gagahjaya.com / cabang123 (works)",
+  "seed_data_creation": "none",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration_7 fix added min-w-0 only to the two price inputs (children of a flex row) which is insufficient. The real overflow source is the DialogContent grid — its direct children (note wrapper, search input, price flex row, product-list wrapper) all need min-w-0 (or DialogContent needs explicit grid-cols-[minmax(0,1fr)] / flex-col). Retest at 390x844 by measuring bounding_box of refill-price-max and refill-qty-* — both right edges must be <= 390. Login: cabang1@gagahjaya.com/cabang123 -> /refills -> click 'Ajukan Refill'.",
+  "rca of the issue": "shadcn/ui DialogContent applies `grid gap-4` as its layout. In CSS Grid, grid items default to `min-width: auto`, which means an item can grow past its container to fit its intrinsic content. The Ajukan Refill dialog contains a product-list wrapper whose inner table has `min-w-[320px]` plus long Indonesian product names — this forces the implicit grid column to ~528px wide. Because grid columns are shared, ALL sibling grid items (note div, search input with w-full, price-input flex row) also become ~528px wide, extending past the 370.5px dialog. Iteration_7 fix put min-w-0 on the two price inputs (which are children of a flex row that IS the grid item) — this fixes the inputs' shrink behavior relative to the flex row, but the flex row itself is still stretched by the grid to ~528px, so min-w-0 has no visible effect. Correct mitigation: force the DialogContent grid column to minmax(0,1fr) OR add min-w-0 to every direct DialogContent child (making the grid honor container width and letting the product-list scroll internally via its own overflow-auto)."
+}
