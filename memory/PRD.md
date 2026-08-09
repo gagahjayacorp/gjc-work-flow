@@ -63,11 +63,19 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Laporan Profit: section "Barang Minus" — daftar cabang, tanggal, barang, stok awal, refill, sisa fisik, dan jumlah minus (sold<0) bila sisa fisik melebihi ketersediaan. Section otomatis tersembunyi bila tak ada data minus.
 - RBAC: menu & route /users /branches hanya untuk Owner (admin gudang & staff diblok). Terverifikasi testing agent (iteration_4, 100% fitur baru lulus).
 
+## Implemented (2026-08-08 — update 7: Modul Keuangan Owner)
+- **Reset All Data** (Owner, /finance): hapus closing, refill, barang masuk, OPEX, stok gudang & cabang, pembelian, arus kas; produk/user/cabang tetap. Konfirmasi ketik "RESET".
+- **Saldo Usaha Utama** (/finance): dihitung dinamis = saldo awal + closing(Cash+QRIS) + uang masuk manual − OPEX − pembayaran supplier. Otomatis ikut berubah saat closing direvisi Owner. Set saldo awal (modal awal) + input uang masuk manual (Transfer/Setoran Modal/Lainnya).
+- **Ringkasan real-time**: uang masuk vs keluar harian & bulanan di dashboard keuangan.
+- **Pembelian Supplier** (/purchases): form Bayar Lunas / Bayar DP; pembayaran langsung memotong saldo. DP mencatat Sisa Pembayaran + tombol "Bayar Sisa" (pelunasan bertahap). Kartu total belanja/dibayar/sisa hutang.
+- **Laporan Keuangan** (/finance-report): rekap uang masuk vs keluar per bulan + rincian kategori + buku kas lengkap termasuk detail pembayaran supplier.
+- Semua modul keuangan dibatasi Owner (branch_staff & warehouse_admin diblok di sidebar + route + API require_owner). Backend curl-verified; frontend testing agent 100% (iteration_5, setelah fix bug compile cform).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
-- P1: Export Laporan Profit Harian & OPEX ke PDF/Excel.
+- P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
 - P2: Breakdown 3 jenis diskon (Bundling 25k, Bundling 29k, Partai) di laporan Owner.
-- P1: Notifikasi realtime saat ada refill request / barang sampai.
+- P2: Grafik tren arus kas (masuk vs keluar) harian/bulanan di dashboard keuangan.
 - P1: Import massal SKU via Excel/CSV (130+ produk).
 - P2: Export laporan profit (PDF/Excel), grafik tren omzet.
 - P2: Harga modal (HPP) untuk profit kotor akurat; multi-warehouse.
