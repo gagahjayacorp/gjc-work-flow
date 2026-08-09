@@ -71,11 +71,19 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Laporan Keuangan** (/finance-report): rekap uang masuk vs keluar per bulan + rincian kategori + buku kas lengkap termasuk detail pembayaran supplier.
 - Semua modul keuangan dibatasi Owner (branch_staff & warehouse_admin diblok di sidebar + route + API require_owner). Backend curl-verified; frontend testing agent 100% (iteration_5, setelah fix bug compile cform).
 
+## Implemented (2026-08-09 — update 8: Restok Pagi + Filter Harga)
+- **Hapus Kategori** dari Produk/SKU; ganti filter kategori dengan **Filter by Harga Jual** (input min–max) di Produk, Ajukan Refill, & Closing.
+- **Sortir semua form** (Produk, Refill, Closing, Restok) by Harga Jual (kecil→besar) lalu alfabetik nama.
+- **Modul Restok Pagi** (Owner & Admin Gudang): pilih cabang → 3 kolom (semua SKU aktif | Sisa Stok Semalam read-only dari closing terakhir cabang | Qty Kirim). Alur = kirim → Staff Cabang konfirmasi terima → stok cabang bertambah (tanpa request). Staff Cabang punya menu Restok hanya untuk konfirmasi (tanpa tombol buat).
+- **Toggle qty>0** ("Hanya yang diisi" saat kirim; "Tampilkan hanya barang yang dikirim" saat serah terima) untuk hindari scroll 130+ SKU.
+- `restocks` ikut dihapus saat Reset All Data. Backend curl-verified; frontend testing agent 100% (iteration_6).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
 - P2: Breakdown 3 jenis diskon (Bundling 25k, Bundling 29k, Partai) di laporan Owner.
 - P2: Grafik tren arus kas (masuk vs keluar) harian/bulanan di dashboard keuangan.
+- P2: "Isi qty standar" sekali klik di form Restok Pagi (auto-fill target pajangan).
 - P1: Import massal SKU via Excel/CSV (130+ produk).
 - P2: Export laporan profit (PDF/Excel), grafik tren omzet.
 - P2: Harga modal (HPP) untuk profit kotor akurat; multi-warehouse.
