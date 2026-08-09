@@ -175,7 +175,7 @@ export default function ProfitReport() {
               </div>
             </>
           )}
-          <DialogFooter><button data-testid="save-edit-closing-btn" onClick={saveEdit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan & Hitung Ulang"}</button></DialogFooter>
+          <DialogFooter><button data-testid="save-edit-closing-btn" onClick={saveEdit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan & Hitung Ulang"}</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

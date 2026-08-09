@@ -33,7 +33,7 @@ export default function OpexPage() {
   return (
     <div>
       <PageHeader title="Biaya Operasional (OPEX)" subtitle="Input gaji karyawan & biaya operasional bulanan. Otomatis mengurangi Net Profit di dashboard Owner."
-        action={<button data-testid="add-opex-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Tambah OPEX</button>} />
+        action={<button data-testid="add-opex-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Tambah OPEX</button>} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <input data-testid="opex-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
@@ -70,7 +70,7 @@ export default function OpexPage() {
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="opex-desc-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="cth: Gaji karyawan, Listrik, Sewa" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Nominal (Rp)</label><input data-testid="opex-amount-input" type="number" min="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
-          <DialogFooter><button data-testid="save-opex-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-opex-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

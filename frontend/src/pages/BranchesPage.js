@@ -37,7 +37,7 @@ export default function BranchesPage() {
   return (
     <div>
       <PageHeader title="Manajemen Cabang" subtitle="Tambah, ubah, atau hapus cabang toko."
-        action={<button data-testid="add-branch-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Tambah Cabang</button>} />
+        action={<button data-testid="add-branch-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Tambah Cabang</button>} />
 
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[480px]">
@@ -67,7 +67,7 @@ export default function BranchesPage() {
             <div><label className="text-sm font-medium">Nama Cabang</label><input data-testid="branch-name-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="cth: Cabang 6" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Kode (opsional)</label><input data-testid="branch-code-input" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="cth: CB6" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
-          <DialogFooter><button data-testid="save-branch-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-branch-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

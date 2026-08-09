@@ -33,7 +33,7 @@ export default function Inbound() {
   return (
     <div>
       <PageHeader title="Barang Masuk" subtitle="Pencatatan barang dari supplier ke gudang utama."
-        action={<button data-testid="add-inbound-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Catat Barang Masuk</button>} />
+        action={<button data-testid="add-inbound-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Catat Barang Masuk</button>} />
 
       <div className="space-y-3">
         {list.map((r) => (
@@ -74,7 +74,7 @@ export default function Inbound() {
               </tbody>
             </table>
           </div>
-          <DialogFooter><button data-testid="save-inbound-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan & Tambah Stok</button></DialogFooter>
+          <DialogFooter><button data-testid="save-inbound-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan & Tambah Stok</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

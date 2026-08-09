@@ -44,7 +44,7 @@ export default function Refills() {
   return (
     <div>
       <PageHeader title="Refill / Serah Terima" subtitle={isWarehouse ? "Proses request refill dari cabang & serah terima barang." : "Ajukan refill barang dari gudang & terima barang."}
-        action={!isWarehouse && <button data-testid="new-refill-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Ajukan Refill</button>} />
+        action={!isWarehouse && <button data-testid="new-refill-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Ajukan Refill</button>} />
 
       <div className="flex flex-wrap gap-2 mb-4">
         {filters.map(([v, l]) => (
@@ -70,7 +70,7 @@ export default function Refills() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl w-[95vw]">
           <DialogHeader><DialogTitle>Ajukan Refill</DialogTitle></DialogHeader>
           <div><label className="text-sm font-medium">Catatan (opsional)</label><input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk..." className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
@@ -91,7 +91,7 @@ export default function Refills() {
               </tbody>
             </table>
           </div>
-          <DialogFooter><button data-testid="submit-refill-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Ajukan ke Gudang</button></DialogFooter>
+          <DialogFooter><button data-testid="submit-refill-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Ajukan ke Gudang</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

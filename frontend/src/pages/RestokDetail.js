@@ -59,8 +59,8 @@ export default function RestokDetail() {
         <label className="flex items-center gap-1.5 text-sm cursor-pointer"><input data-testid="restock-only-qty-toggle" type="checkbox" checked={onlyQty} onChange={(e) => setOnlyQty(e.target.checked)} /> Tampilkan hanya barang yang dikirim</label>
       </div>
 
-      <div className="bg-white border border-border rounded-md overflow-hidden mb-6">
-        <table className="w-full text-sm">
+      <div className="bg-white border border-border rounded-md overflow-x-auto mb-6">
+        <table className="w-full text-sm min-w-[480px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
             <tr>
               <th className="text-left px-4 py-3">Produk</th>
@@ -89,7 +89,7 @@ export default function RestokDetail() {
           <h3 className="font-head font-bold mb-1">Adjust & Kirim Ulang</h3>
           <p className="text-sm text-muted-foreground mb-3">Sesuaikan qty kirim, lalu kirim ulang untuk dikonfirmasi cabang.</p>
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan (opsional)" className="w-full h-10 px-3 mb-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-          <button data-testid="restock-ship-btn" onClick={doReship} className="h-10 px-5 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><PaperPlaneRight size={18} weight="bold" /> Kirim Ulang</button>
+          <button data-testid="restock-ship-btn" onClick={doReship} className="h-10 px-5 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><PaperPlaneRight size={18} weight="bold" /> Kirim Ulang</button>
         </div>
       )}
 

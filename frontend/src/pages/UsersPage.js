@@ -50,7 +50,7 @@ export default function UsersPage() {
   return (
     <div>
       <PageHeader title="Manajemen User" subtitle="Kelola akun Admin Gudang & Staff Cabang, serta penugasan cabang."
-        action={<button data-testid="add-user-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Tambah User</button>} />
+        action={<button data-testid="add-user-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Tambah User</button>} />
 
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[640px]">
@@ -99,7 +99,7 @@ export default function UsersPage() {
               </div>
             )}
           </div>
-          <DialogFooter><button data-testid="save-user-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-user-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -83,7 +83,7 @@ export default function Products() {
         action={<div className="flex items-center gap-2">
           {selected.length > 0 && <button data-testid="bulk-delete-btn" onClick={bulkDelete} className="h-10 px-4 rounded-md bg-red-600 text-white font-semibold flex items-center gap-2 hover:bg-red-700 transition-colors"><Trash size={18} weight="bold" /> Hapus ({selected.length})</button>}
           <button data-testid="import-sku-btn" onClick={() => setImpOpen(true)} className="h-10 px-4 rounded-md border border-border bg-white text-slate-700 font-semibold flex items-center gap-2 hover:bg-slate-50 transition-colors"><UploadSimple size={18} weight="bold" /> Import SKU</button>
-          <button data-testid="add-product-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Tambah Produk</button>
+          <button data-testid="add-product-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Tambah Produk</button>
         </div>} />
 
       <div className="flex flex-wrap gap-3 mb-4">
@@ -132,7 +132,7 @@ export default function Products() {
             </div>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Produk aktif</label>
           </div>
-          <DialogFooter><button data-testid="save-product-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-product-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -144,7 +144,7 @@ export default function Products() {
             <input data-testid="import-file-input" type="file" accept=".csv,.xlsx,.xls" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-sm border border-input rounded-md p-2 file:mr-3 file:rounded file:border-0 file:bg-primary file:text-white file:px-3 file:py-1.5 file:font-medium" />
             <a href="data:text/csv;charset=utf-8,SKU,NAMA PRODUK,SATUAN,HARGA BELI,HARGA JUAL,STOK MINIMUM,Kategori%0ASKU001,Contoh Produk A,pcs,4000,5000,10,Minuman%0ASKU002,Contoh Produk B,pcs,9000,12000,5,Makanan" download="template_sku.csv" className="text-primary text-xs hover:underline inline-block">Unduh template CSV</a>
           </div>
-          <DialogFooter><button data-testid="import-submit-btn" onClick={doImport} disabled={importing} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors disabled:opacity-60">{importing ? "Mengimport..." : "Import Sekarang"}</button></DialogFooter>
+          <DialogFooter><button data-testid="import-submit-btn" onClick={doImport} disabled={importing} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{importing ? "Mengimport..." : "Import Sekarang"}</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

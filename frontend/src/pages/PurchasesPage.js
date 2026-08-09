@@ -59,7 +59,7 @@ export default function PurchasesPage() {
   return (
     <div>
       <PageHeader title="Pembelian Supplier" subtitle="Catat pembelian barang. Nominal yang dibayar langsung memotong Saldo Usaha Utama. DP menyisakan sisa pembayaran." action={
-        <button data-testid="add-purchase-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Pembelian Baru</button>
+        <button data-testid="add-purchase-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Pembelian Baru</button>
       } />
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -117,7 +117,7 @@ export default function PurchasesPage() {
               </div>
             )}
           </div>
-          <DialogFooter><button data-testid="save-purchase-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-purchase-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -126,7 +126,7 @@ export default function PurchasesPage() {
           <DialogHeader><DialogTitle>Bayar Sisa — {payFor?.supplier}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Sisa pembayaran saat ini: <b className="text-amber-600">{rp(payFor?.remaining || 0)}</b>. Nominal ini akan memotong Saldo Usaha Utama.</p>
           <div><label className="text-sm font-medium">Nominal Bayar (Rp)</label><input data-testid="pay-amount-input" type="number" min="0" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-          <DialogFooter><button data-testid="confirm-pay-btn" onClick={doPay} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Bayar</button></DialogFooter>
+          <DialogFooter><button data-testid="confirm-pay-btn" onClick={doPay} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Bayar</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

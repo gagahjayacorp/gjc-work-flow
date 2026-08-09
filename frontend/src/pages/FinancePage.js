@@ -63,11 +63,11 @@ export default function FinancePage() {
       <PageHeader title="Saldo Usaha Utama" subtitle="Arus kas usaha real-time. Otomatis bertambah dari closing cabang & uang masuk, berkurang dari OPEX & pembelian supplier." action={
         <div className="flex gap-2">
           <button data-testid="set-balance-btn" onClick={() => { setBalInput(String(sum.opening_balance || 0)); setOpenBal(true); }} className="h-10 px-4 rounded-md border border-border font-semibold flex items-center gap-2 hover:bg-slate-50 transition-colors"><Gear size={18} weight="bold" /> Saldo Awal</button>
-          <button data-testid="add-cashin-btn" onClick={() => setOpenCash(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Uang Masuk</button>
+          <button data-testid="add-cashin-btn" onClick={() => setOpenCash(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Uang Masuk</button>
         </div>
       } />
 
-      <div className="bg-gradient-to-br from-[hsl(221,83%,53%)] to-[hsl(221,83%,38%)] text-white rounded-lg p-6 mb-6" data-testid="main-balance-card">
+      <div className="bg-gradient-to-br from-[hsl(352,72%,45%)] to-[hsl(352,72%,30%)] text-white rounded-lg p-6 mb-6" data-testid="main-balance-card">
         <div className="flex items-center gap-2 text-white/70 text-xs uppercase tracking-[0.15em] font-semibold"><Bank size={16} weight="bold" /> Saldo Usaha Utama</div>
         <div className="font-head text-4xl sm:text-5xl font-extrabold mt-2 tracking-tight" data-testid="main-balance-value">{rp(sum.balance)}</div>
         <div className="text-white/70 text-sm mt-2">Saldo Awal {rp(sum.opening_balance)} · Total Masuk {rp(sum.total_in)} · Total Keluar {rp(sum.total_out)}</div>
@@ -130,7 +130,7 @@ export default function FinancePage() {
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="cashin-desc" value={cform.description} onChange={(e) => setForm({ ...cform, description: e.target.value })} placeholder="cth: Transfer dari rekening pribadi" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Nominal (Rp)</label><input data-testid="cashin-amount" type="number" min="0" value={cform.amount} onChange={(e) => setForm({ ...cform, amount: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
-          <DialogFooter><button data-testid="save-cashin-btn" onClick={saveCash} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-cashin-btn" onClick={saveCash} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -139,7 +139,7 @@ export default function FinancePage() {
           <DialogHeader><DialogTitle>Set Saldo Awal (Modal Awal)</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Titik mulai saldo usaha. Semua closing, uang masuk, OPEX, dan pembelian dihitung di atas nilai ini.</p>
           <input data-testid="balance-input" type="number" value={balInput} onChange={(e) => setBalInput(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-          <DialogFooter><button data-testid="save-balance-btn" onClick={saveBal} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors">Simpan</button></DialogFooter>
+          <DialogFooter><button data-testid="save-balance-btn" onClick={saveBal} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
 

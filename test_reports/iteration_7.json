@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend-only mobile UI + theme verification for GJC Work Flow. Verified: (1) Refill detail table on mobile is horizontally scrollable (overflow-x-auto, min-w-[480px]) and Qty Diterima input is reachable after scroll for cabang staff; (2) Closing input table headers align with body (4 cols each: Produk/Sistem/Sisa Fisik/Terjual, no leftover Omzet), horizontally scrollable (min-w-[560px]), auto-Terjual computes correctly (Sistem 0 + Sisa 1 -> Terjual -1); (3) Refill 'Ajukan Refill' dialog is responsive at ~371px (95vw of 390 viewport); (4) Main container padding = 16px on mobile (p-4); (5) Theme primary is CRIMSON RED rgb(197,32,54) on active sidebar & buttons and login page hero; (6) Desktop 1920 login+dashboard render correctly with red theme. Restok list was empty in DB so restock detail could not be visually verified — code review confirms same overflow-x-auto+min-w-[480px] pattern applied.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "startup/seed", "issue": "On initial container start, only the owner user existed in DB; the seed's ensure_user() calls for gudang@ and cabang1-5@ apparently did not persist. A supervisor restart of backend triggered the seed and populated all 7 users. Root cause unclear — possibly a prior /admin/reset-data or startup race. Recommend making seed idempotent-safe on every startup (which it already is) and verifying it always runs; may want to add logging."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Refills.js Ajukan Refill dialog (mobile)", "issue": "'Harga jual min' & 'Harga jual max' inputs use flex-1 without min-w-0, so at 390px viewport they overflow the dialog width horizontally (each input reports width=260px, second input right-edge at x=562 vs viewport 390). Similarly the Qty Minta column of the inner product table sits at x~453 (off-screen); user must scroll horizontally inside the dialog to reach it. Fix: add min-w-0 to the two price inputs (or use w-1/2), and consider making the inner table wrapper overflow-x-auto with min-w or letting the qty column stick.", "selector": "[data-testid='refill-price-min'], [data-testid='refill-price-max'], [data-testid^='refill-qty-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix refill Ajukan dialog: add min-w-0 to flex-1 price inputs and ensure the inner qty column is not clipped on 390px viewport.",
+    "Investigate why the initial container serve had only the owner seeded — verify startup seed reliably creates gudang+cabang1..5 users on every fresh boot."
+  ],
+  "critical_code_review_comments": [
+    "RefillDetail.js: overflow-x-auto + min-w-[480px] correctly applied — matches fix description.",
+    "Closing.js: header now has 4 <th> (Produk/Sistem/Sisa Fisik/Terjual) matching 4 <td>; the previous stray 'Omzet' header is removed.",
+    "Refills.js: DialogContent uses max-w-2xl w-[95vw] which correctly makes the dialog fit 390 viewport, BUT the internal filter row (two flex-1 number inputs) does not shrink because flex items with intrinsic content width need min-w-0.",
+    "Layout.js: main uses p-4 lg:p-8 — mobile padding preserved.",
+    "index.css: --primary set to 352 72% 45% (crimson red) confirmed rendering rgb(197,32,54) on active nav / buttons."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "~90% (5/6 checks pass; 1 medium mobile overflow inside refill dialog)"},
+  "test_credentials": "gagahjayacorp@gmail.com/gudang123 (owner), gudang@gagahjaya.com/gudang123 (warehouse), cabang1..5@gagahjaya.com/cabang123 (branch staff) — all seeded after backend restart.",
+  "seed_data_creation": "Created and then deleted 1 temporary refill (note='TEST_mobile', qty 1) to verify shipped-state refill detail render. Cleanup done: db.refills.delete_many({'note':'TEST_mobile'}).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend seed only created 6 branch/gudang users after supervisorctl restart backend — if login 401s on fresh env, restart backend first. Refill/Restock list are seeded empty; to test detail pages you must create a refill via API then ship. Cleanup test data with note prefix 'TEST_'.",
+  "rca of the issue": "The one remaining mobile bug (refill Ajukan dialog price inputs overflowing) is a classic flexbox intrinsic-min-content issue: number inputs with placeholder text have a default min-width equal to their content, so flex-1 does not shrink them below that. Adding min-w-0 (or w-1/2) to the inputs / their flex container will let them share the 371px dialog width."
+}

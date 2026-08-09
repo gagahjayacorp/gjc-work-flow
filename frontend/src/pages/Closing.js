@@ -84,7 +84,7 @@ export default function Closing() {
           <div className="bg-white border border-border rounded-md overflow-x-auto max-h-[55vh] overflow-y-auto">
             <table className="w-full text-sm min-w-[560px]">
               <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider sticky top-0">
-                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th><th className="text-right px-3 py-3 w-28">Omzet</th></tr>
+                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th></tr>
               </thead>
               <tbody>
                 {rows.map((p) => {

@@ -60,7 +60,7 @@ export default function Login() {
             className="mt-1 mb-6 w-full h-11 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" placeholder="••••••••" />
 
           <button data-testid="login-submit" disabled={loading}
-            className="w-full h-11 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors disabled:opacity-60">
+            className="w-full h-11 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">
             {loading ? "Memproses..." : "Masuk"}
           </button>
 

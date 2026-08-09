@@ -59,7 +59,7 @@ export default function RestokPage() {
   return (
     <div>
       <PageHeader title="Restok Pagi" subtitle={isWarehouse ? "Kirim stok pajangan pagi ke cabang. Cabang tinggal konfirmasi terima — tanpa perlu request." : "Konfirmasi barang restok pagi yang dikirim gudang."}
-        action={isWarehouse && <button data-testid="new-restock-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(221,83%,45%)] transition-colors"><Plus size={18} weight="bold" /> Restok Baru</button>} />
+        action={isWarehouse && <button data-testid="new-restock-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Restok Baru</button>} />
 
       <div className="flex flex-wrap gap-2 mb-4">
         {filters.map(([v, l]) => (
@@ -120,7 +120,7 @@ export default function RestokPage() {
               </div>
             </>
           )}
-          <DialogFooter><button data-testid="submit-restock-btn" onClick={submit} disabled={saving || !prefill} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(221,83%,45%)] transition-colors disabled:opacity-60">{saving ? "Mengirim..." : "Kirim ke Cabang"}</button></DialogFooter>
+          <DialogFooter><button data-testid="submit-restock-btn" onClick={submit} disabled={saving || !prefill} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Mengirim..." : "Kirim ke Cabang"}</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
