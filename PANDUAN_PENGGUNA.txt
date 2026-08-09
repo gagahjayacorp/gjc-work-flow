@@ -1,0 +1,86 @@
+============================
+📘 PANDUAN PENGGUNA STOKFLOW
+============================
+
+Cara pakai singkat untuk tim. Buka aplikasi lewat browser HP/laptop, lalu login pakai email & password yang sudah diberikan Owner.
+
+
+==================================================
+🏭 PANDUAN ADMIN GUDANG
+==================================================
+
+Tugas Anda: menerima permintaan barang dari cabang dan mengirimkannya.
+
+*A. MELIHAT REQUEST BARANG DARI CABANG*
+1. Login, lalu buka menu *Refill / Serah Terima*.
+2. Semua permintaan cabang muncul di sini. Yang perlu diproses berlabel *Menunggu Gudang*.
+3. Untuk menyaring, ketuk tombol filter di atas (Semua / Menunggu / Serah Terima / Perlu Adjust / Selesai).
+4. Ketuk salah satu permintaan untuk melihat detail barangnya.
+
+*B. MEMPROSES & MENGIRIM BARANG*
+1. Buka permintaan yang berstatus *Menunggu Gudang*.
+2. Cek kolom *Diminta*, lalu isi kolom *Qty Kirim* (boleh dikurangi kalau stok gudang tidak cukup).
+3. Tambahkan *Catatan* bila perlu (opsional).
+4. Ketuk *Kirim Barang*. Status berubah jadi *Serah Terima* dan barang menunggu dikonfirmasi cabang.
+   - Kalau permintaan tidak valid, ketuk *Tolak*.
+
+*C. KALAU CABANG LAPOR ADA SELISIH*
+1. Permintaan akan berubah status jadi *Perlu Adjust*.
+2. Buka kembali, sesuaikan *Qty Kirim* sesuai kondisi sebenarnya.
+3. Ketuk *Kirim Barang* lagi untuk kirim ulang.
+
+⚠️ *Penting:* Stok gudang baru berkurang SETELAH cabang menekan konfirmasi terima. Jadi pastikan barang fisik benar-benar dikirim saat Anda menekan "Kirim Barang".
+
+
+==================================================
+🏪 PANDUAN STAFF CABANG
+==================================================
+
+Tugas Anda: minta barang ke gudang, konfirmasi barang datang, dan closing harian.
+
+*A. MEMBUAT REQUEST BARANG (REFILL)*
+1. Login, lalu buka menu *Refill / Serah Terima*.
+2. Ketuk tombol *Ajukan Refill*.
+3. (Opsional) isi *Catatan*.
+4. Gunakan kolom *Cari produk...* untuk menemukan barang.
+5. Isi *Qty Minta* pada tiap barang yang dibutuhkan.
+6. Ketuk *Ajukan ke Gudang*. Permintaan terkirim & menunggu diproses gudang.
+
+*B. KONFIRMASI TERIMA BARANG*
+1. Saat barang dikirim gudang, permintaan berstatus *Serah Terima*.
+2. Buka permintaan tersebut.
+3. Hitung fisik barang yang benar-benar sampai, lalu isi kolom *Qty Diterima*.
+4. Kalau semua SESUAI:
+   → Ketuk *Barang Sesuai, Konfirmasi*. Stok cabang otomatis bertambah. ✅
+5. Kalau ADA SELISIH (barang kurang/lebih):
+   → Isi *Catatan* dulu (wajib) menjelaskan selisihnya.
+   → Ketuk *Ada Selisih*. Laporan otomatis dikirim ke gudang untuk dikoreksi.
+
+*C. CLOSING HARIAN (TUTUP TOKO)*
+1. Buka menu *Closing Harian*, pastikan di tab *Input Closing*.
+2. Untuk tiap produk, isi kolom *Sisa Fisik* (jumlah barang yang masih ada saat tutup).
+   - Kolom *Sistem* = stok menurut aplikasi.
+   - Kolom *Terjual* terhitung otomatis (Sistem − Sisa Fisik).
+   - Gunakan *Cari produk...* atau filter *Kategori* biar cepat.
+3. Isi bagian *Setoran Uang & Diskon*:
+   - *Total Cash (Rp)* — uang tunai yang masuk.
+   - *Total QRIS (Rp)* — pembayaran via QRIS.
+   - *Bundling 25k* — isi JUMLAH PAKET (bukan rupiah).
+   - *Bundling 29k* — isi JUMLAH PAKET (bukan rupiah).
+   - *Diskon Partai (Rp)* — total nominal diskon partai.
+   - *Biaya Operasional (Rp)* — pengeluaran hari itu (mis. bensin, plastik).
+   👉 Kalau tidak ada, isi *0* (tidak boleh dikosongkan).
+4. Ketuk *Simpan Closing*.
+5. Cek closing yang sudah terkirim di tab *Riwayat*.
+
+ℹ️ *Catatan:* Rincian profit & selisih hanya bisa dilihat Owner. Tugas Anda cukup input stok fisik & setoran dengan jujur dan teliti.
+
+
+==================================================
+💡 TIPS UNTUK SEMUA
+==================================================
+- Selalu hitung barang fisik dengan teliti sebelum konfirmasi / closing.
+- Kalau ragu ada selisih, lebih baik lapor lewat tombol *Ada Selisih*.
+- Kalau ada kendala aplikasi, hubungi Owner.
+
+Terima kasih! 🙏
