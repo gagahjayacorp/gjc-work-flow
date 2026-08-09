@@ -18,6 +18,9 @@ import ProfitReport from "@/pages/ProfitReport";
 import OpexPage from "@/pages/OpexPage";
 import UsersPage from "@/pages/UsersPage";
 import BranchesPage from "@/pages/BranchesPage";
+import FinancePage from "@/pages/FinancePage";
+import PurchasesPage from "@/pages/PurchasesPage";
+import FinanceReport from "@/pages/FinanceReport";
 
 const WH = ["owner", "warehouse_admin"];
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -45,6 +48,9 @@ function App() {
           <Route path="/products" element={page(<Products />, WH)} />
           <Route path="/opex" element={page(<OpexPage />, ["owner"])} />
           <Route path="/profit" element={page(<ProfitReport />, ["owner"])} />
+          <Route path="/finance" element={page(<FinancePage />, ["owner"])} />
+          <Route path="/purchases" element={page(<PurchasesPage />, ["owner"])} />
+          <Route path="/finance-report" element={page(<FinanceReport />, ["owner"])} />
           <Route path="/users" element={page(<UsersPage />, ["owner"])} />
           <Route path="/branches" element={page(<BranchesPage />, ["owner"])} />
         </Routes>

@@ -851,6 +851,215 @@ async def trend(days: int = 14, branch_id: Optional[str] = None, user: dict = De
         out.append(buckets.get(d, {"date": d, "omzet": 0, "gross_profit": 0, "net_profit": 0, "selisih": 0}))
     return out
 
+# ---------------- Finance (Owner only) ----------------
+class OpeningBalanceBody(BaseModel):
+    amount: float
+
+class CashInBody(BaseModel):
+    date: Optional[str] = None
+    source: str = "Transfer"
+    description: Optional[str] = ""
+    amount: float
+
+class PurchaseBody(BaseModel):
+    date: Optional[str] = None
+    supplier: str
+    description: Optional[str] = ""
+    total_amount: float
+    payment_type: str  # "full" | "dp"
+    dp_amount: Optional[float] = 0
+
+class PayBody(BaseModel):
+    date: Optional[str] = None
+    amount: float
+
+async def get_opening_balance() -> float:
+    s = await db.settings.find_one({"key": "finance"})
+    return (s or {}).get("opening_balance", 0.0)
+
+async def finance_ledger():
+    """Unified money-in / money-out ledger from all sources."""
+    entries = []
+    async for c in db.closings.find({}):
+        amt = (c.get("total_cash") or 0) + (c.get("total_qris") or 0)
+        if amt:
+            entries.append({"date": c.get("date"), "type": "in", "category": "Closing Cabang",
+                            "description": f"{c.get('branch_name', 'Cabang')} — Cash + QRIS", "amount": amt, "ref": c.get("id")})
+    async for m in db.cash_in.find({}):
+        entries.append({"date": m.get("date"), "type": "in", "category": m.get("source", "Lainnya"),
+                        "description": m.get("description", ""), "amount": m.get("amount", 0), "ref": m.get("id")})
+    async for o in db.opex.find({}):
+        entries.append({"date": o.get("date"), "type": "out", "category": "OPEX",
+                        "description": o.get("description", ""), "amount": o.get("amount", 0), "ref": o.get("id")})
+    async for p in db.purchases.find({}):
+        for pay in p.get("payments", []):
+            kind = pay.get("kind")
+            tag = " (DP)" if kind == "dp" else " (Pelunasan)" if kind == "settle" else ""
+            entries.append({"date": pay.get("date"), "type": "out", "category": "Pembelian Supplier",
+                            "description": f"{p.get('supplier', 'Supplier')}{tag} — {p.get('description', '')}".strip(" —"),
+                            "amount": pay.get("amount", 0), "ref": p.get("id")})
+    return entries
+
+@api.get("/finance/summary")
+async def finance_summary(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    opening = await get_opening_balance()
+    entries = await finance_ledger()
+    today = today_str()
+    month = date.today().strftime("%Y-%m")
+    total_in = total_out = 0.0
+    today_in = today_out = 0.0
+    month_in = month_out = 0.0
+    breakdown_in, breakdown_out = {}, {}
+    for e in entries:
+        amt = e["amount"]
+        d = e.get("date") or ""
+        if e["type"] == "in":
+            total_in += amt
+            if d == today: today_in += amt
+            if d.startswith(month):
+                month_in += amt
+                breakdown_in[e["category"]] = breakdown_in.get(e["category"], 0) + amt
+        else:
+            total_out += amt
+            if d == today: today_out += amt
+            if d.startswith(month):
+                month_out += amt
+                breakdown_out[e["category"]] = breakdown_out.get(e["category"], 0) + amt
+    balance = opening + total_in - total_out
+    outstanding = 0.0
+    async for p in db.purchases.find({"status": "belum_lunas"}):
+        outstanding += p.get("remaining", 0)
+    return {
+        "opening_balance": opening,
+        "balance": balance,
+        "total_in": total_in, "total_out": total_out,
+        "today": {"in": today_in, "out": today_out, "net": today_in - today_out},
+        "month": {"in": month_in, "out": month_out, "net": month_in - month_out, "label": month},
+        "breakdown_in": breakdown_in, "breakdown_out": breakdown_out,
+        "outstanding_supplier": outstanding,
+    }
+
+@api.get("/finance/ledger")
+async def finance_ledger_report(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    entries = await finance_ledger()
+    if month:
+        entries = [e for e in entries if (e.get("date") or "").startswith(month)]
+    entries.sort(key=lambda e: (e.get("date") or "", e["type"]), reverse=True)
+    total_in = sum(e["amount"] for e in entries if e["type"] == "in")
+    total_out = sum(e["amount"] for e in entries if e["type"] == "out")
+    return {"entries": entries, "total_in": total_in, "total_out": total_out, "net": total_in - total_out}
+
+@api.post("/finance/opening-balance")
+async def set_opening_balance(body: OpeningBalanceBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": body.amount}}, upsert=True)
+    return {"opening_balance": body.amount}
+
+@api.get("/finance/cash-in")
+async def list_cash_in(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    q = {}
+    if month:
+        q["date"] = {"$regex": f"^{month}"}
+    return await db.cash_in.find(q, {"_id": 0}).sort("date", -1).to_list(1000)
+
+@api.post("/finance/cash-in")
+async def create_cash_in(body: CashInBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "source": (body.source or "Lainnya").strip(),
+           "description": body.description or "", "amount": body.amount, "created_by": user["name"], "created_at": now_iso()}
+    await db.cash_in.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.delete("/finance/cash-in/{cid}")
+async def delete_cash_in(cid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.cash_in.delete_one({"id": cid})
+    return {"ok": True}
+
+@api.get("/finance/purchases")
+async def list_purchases(month: Optional[str] = None, status: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    q = {}
+    if month:
+        q["date"] = {"$regex": f"^{month}"}
+    if status:
+        q["status"] = status
+    return await db.purchases.find(q, {"_id": 0}).sort("date", -1).to_list(1000)
+
+@api.post("/finance/purchases")
+async def create_purchase(body: PurchaseBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if not body.supplier.strip():
+        raise HTTPException(status_code=400, detail="Nama supplier wajib diisi")
+    if body.total_amount <= 0:
+        raise HTTPException(status_code=400, detail="Total pembelian harus lebih dari 0")
+    d = body.date or today_str()
+    if body.payment_type == "full":
+        paid = body.total_amount
+        remaining = 0.0
+        status = "lunas"
+        payments = [{"date": d, "amount": paid, "kind": "full"}]
+    elif body.payment_type == "dp":
+        dp = body.dp_amount or 0
+        if dp <= 0 or dp >= body.total_amount:
+            raise HTTPException(status_code=400, detail="DP harus lebih dari 0 dan kurang dari total pembelian")
+        paid = dp
+        remaining = body.total_amount - dp
+        status = "belum_lunas"
+        payments = [{"date": d, "amount": dp, "kind": "dp"}]
+    else:
+        raise HTTPException(status_code=400, detail="Tipe pembayaran tidak valid")
+    doc = {"id": str(uuid.uuid4()), "date": d, "supplier": body.supplier.strip(), "description": body.description or "",
+           "total_amount": body.total_amount, "payment_type": body.payment_type, "paid_amount": paid,
+           "remaining": remaining, "status": status, "payments": payments,
+           "created_by": user["name"], "created_at": now_iso()}
+    await db.purchases.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.post("/finance/purchases/{pid}/pay")
+async def pay_purchase(pid: str, body: PayBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    p = await db.purchases.find_one({"id": pid})
+    if not p:
+        raise HTTPException(status_code=404, detail="Pembelian tidak ditemukan")
+    if p.get("status") == "lunas":
+        raise HTTPException(status_code=400, detail="Pembelian ini sudah lunas")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal pembayaran harus lebih dari 0")
+    remaining = p.get("remaining", 0)
+    if body.amount > remaining + 0.001:
+        raise HTTPException(status_code=400, detail=f"Nominal melebihi sisa pembayaran ({remaining})")
+    d = body.date or today_str()
+    payments = p.get("payments", [])
+    payments.append({"date": d, "amount": body.amount, "kind": "settle"})
+    paid = p.get("paid_amount", 0) + body.amount
+    new_remaining = max(0.0, p.get("total_amount", 0) - paid)
+    status = "lunas" if new_remaining <= 0.001 else "belum_lunas"
+    await db.purchases.update_one({"id": pid}, {"$set": {"payments": payments, "paid_amount": paid, "remaining": new_remaining, "status": status}})
+    return await db.purchases.find_one({"id": pid}, {"_id": 0})
+
+@api.delete("/finance/purchases/{pid}")
+async def delete_purchase(pid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.purchases.delete_one({"id": pid})
+    return {"ok": True}
+
+@api.post("/admin/reset-data")
+async def reset_data(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    for coll in ("closings", "refills", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in"):
+        await db[coll].delete_many({})
+    await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": 0.0}}, upsert=True)
+    return {"ok": True}
+
+
 # ---------------- Seed ----------------
 CATALOG = [
     ("Air Mineral 600ml", "Minuman", 3000), ("Air Mineral 1500ml", "Minuman", 6000),
