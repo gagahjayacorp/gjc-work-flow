@@ -1,0 +1,51 @@
+{
+  "summary": "Mobile 390x844 re-test of the DialogContent grid-cols-[minmax(0,1fr)] + w-[95vw] fix on Refills 'Ajukan Refill' and Restock 'Restok Baru' dialogs. Both dialogs render fully inside the 390px viewport, all named inputs have right-edges <=390, and the product-list Qty inputs are reachable (Refill fully visible; Restock reachable via internal wrapper horizontal scroll). No page-level or dialog-level uncontrolled horizontal overflow. Typing qty and price-filter values works on both dialogs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "measurements": {
+    "refill_dialog": {
+      "dialog_box": {"x": 9.75, "width": 370.5, "right": 380.25},
+      "refill-price-min_right": 191.0,
+      "refill-price-max_right": 355.25,
+      "note_input_right": 355.25,
+      "search_input_right": 355.25,
+      "refill-qty-*_right_sample": 343.75,
+      "page_scrollWidth": 390,
+      "page_clientWidth": 390,
+      "list_wrapper_scroll": {"scrollWidth": 320, "clientWidth": 319},
+      "typing_qty_value": "5",
+      "price_min_filled": "1000"
+    },
+    "restock_dialog": {
+      "dialog_box": {"x": 9.75, "width": 370.5, "right": 380.25},
+      "restock-branch-select_right": 355.25,
+      "restock-price-min_right": 355.25,
+      "restock-price-max_right": 146.75,
+      "restock-qty-*_right_sample": 383.75,
+      "note": "qty col reachable via internal wrapper scroll (scrollWidth=360, clientWidth=319)",
+      "page_scrollWidth": 390,
+      "page_clientWidth": 390,
+      "dialog_inner_scroll": {"scrollWidth": 369, "clientWidth": 369},
+      "typing_qty_value": "3",
+      "price_min_filled": "500"
+    }
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Restock branch selector uses a native <select> (data-testid restock-branch-select). Not a bug for this fix but consider aligning with shadcn Select used elsewhere for visual consistency.",
+    "133 rendered qty inputs per dialog on mobile — consider virtualization for large product lists to improve performance."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "test_credentials": "cabang1@gagahjaya.com/cabang123 (Staff Cabang), gudang@gagahjaya.com/gudang123 (Admin Gudang) — both worked",
+  "seed_data_creation": "None. No submissions made per data-safety requirement.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Mobile dialog overflow fix verified working at 390x844 for both Refills 'Ajukan Refill' and Restock 'Restok Baru'. Restock branch-select is a native <select>; use page.select_option or evaluate options rather than [role=option]. Refill list wrapper does not require internal scroll (min-w-[320px] fits within 319 wrapper); Restock wrapper does have small internal scroll (~40px) because table min-w-[360px] > 319 — qty column reachable via wrapper scroll and also spans up to x=383.75 which is still within the 390 viewport.",
+  "rca of the issue": "Previous iteration_8 fix (grid-cols-[minmax(0,1fr)] on DialogContent + w-[95vw] + min-w-0 w-full overflow-auto on inner wrapper) resolves the shadcn Dialog grid overflow. Confirmed: dialog width=370.5px within a 390px viewport, page scrollWidth==clientWidth==390 for both dialogs, and named testids' right edges are all <=~380."
+}

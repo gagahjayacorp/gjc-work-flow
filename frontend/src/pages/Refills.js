@@ -70,7 +70,7 @@ export default function Refills() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl w-[95vw]">
+        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)]">
           <DialogHeader><DialogTitle>Ajukan Refill</DialogTitle></DialogHeader>
           <div><label className="text-sm font-medium">Catatan (opsional)</label><input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk..." className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
@@ -78,7 +78,7 @@ export default function Refills() {
             <input data-testid="refill-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="flex-1 min-w-0 h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             <input data-testid="refill-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="flex-1 min-w-0 h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
           </div>
-          <div className="max-h-72 overflow-auto border border-border rounded-md">
+          <div className="max-h-72 overflow-auto border border-border rounded-md min-w-0 w-full">
             <table className="w-full text-sm min-w-[320px]">
               <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2 w-28">Qty Minta</th></tr></thead>
               <tbody>

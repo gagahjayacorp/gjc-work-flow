@@ -82,7 +82,7 @@ export default function RestokPage() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-3xl w-[95vw] grid-cols-[minmax(0,1fr)]">
           <DialogHeader><DialogTitle>Restok Pagi Baru</DialogTitle></DialogHeader>
           <div className="grid sm:grid-cols-2 gap-3">
             <div><label className="text-sm font-medium">Cabang Tujuan</label>
@@ -103,8 +103,8 @@ export default function RestokPage() {
                 <label className="flex items-center gap-1.5 text-sm cursor-pointer whitespace-nowrap"><input data-testid="restock-only-filled" type="checkbox" checked={onlyFilled} onChange={(e) => setOnlyFilled(e.target.checked)} /> Hanya yang diisi</label>
               </div>
               <p className="text-xs text-muted-foreground">Sisa stok semalam diambil dari closing terakhir cabang{prefill.last_closing_date ? ` (${prefill.last_closing_date})` : " (belum ada closing)"}.</p>
-              <div className="max-h-80 overflow-y-auto border border-border rounded-md">
-                <table className="w-full text-sm">
+              <div className="max-h-80 overflow-auto border border-border rounded-md min-w-0 w-full">
+                <table className="w-full text-sm min-w-[360px]">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2 w-28">Sisa Semalam</th><th className="text-right px-3 py-2 w-28">Qty Kirim</th></tr></thead>
                   <tbody>
                     {rows.map((p) => (
