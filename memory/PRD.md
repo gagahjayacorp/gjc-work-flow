@@ -78,12 +78,19 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Toggle qty>0** ("Hanya yang diisi" saat kirim; "Tampilkan hanya barang yang dikirim" saat serah terima) untuk hindari scroll 130+ SKU.
 - `restocks` ikut dihapus saat Reset All Data. Backend curl-verified; frontend testing agent 100% (iteration_6).
 
+## Implemented (2026-08-09 — update 9: Mobile-friendly + Tema Logo)
+- **Tema warna** diganti ke **crimson merah** sesuai logo GJC (CSS var --primary 352 72% 45%); semua tombol/hover/sidebar aktif & kartu ikut berubah.
+- **Fix overflow mobile**: tabel detail Refill & Restok (dulu `overflow-hidden`, kolom Qty Diterima kepotong) kini `overflow-x-auto` + min-width → bisa digeser. Tabel Closing: kolom "Omzet" nyasar dihapus (header=body), tetap scroll.
+- **Dialog mobile fit**: DialogContent (Ajukan Refill & Restok Baru) pakai `grid-cols-[minmax(0,1fr)] w-[95vw]` + wrapper list `min-w-0 overflow-auto` → muat penuh di layar HP 390px, input harga & Qty terjangkau. Diverifikasi testing agent 100% (iteration_9).
+- Padding kontainer utama tetap 16px di HP (teks tidak mepet).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
 - P2: Breakdown 3 jenis diskon (Bundling 25k, Bundling 29k, Partai) di laporan Owner.
 - P2: Grafik tren arus kas (masuk vs keluar) harian/bulanan di dashboard keuangan.
 - P2: "Isi qty standar" sekali klik di form Restok Pagi (auto-fill target pajangan).
+- P3: Virtualisasi list 130+ SKU (perf) & samakan branch-select Restok ke shadcn Select.
 - P1: Import massal SKU via Excel/CSV (130+ produk).
 - P2: Export laporan profit (PDF/Excel), grafik tren omzet.
 - P2: Harga modal (HPP) untuk profit kotor akurat; multi-warehouse.
