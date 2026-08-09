@@ -6,30 +6,27 @@ import { Plus, PencilSimple, MagnifyingGlass, UploadSimple, Trash } from "@phosp
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-const empty = { name: "", sku_code: "", category: "", unit: "pcs", price: 0, cost_price: 0, min_stock: 0, active: true };
+const empty = { name: "", sku_code: "", unit: "pcs", price: 0, cost_price: 0, min_stock: 0, active: true };
 
 export default function Products() {
   const { isOwner } = useAuth();
   const [items, setItems] = useState([]);
-  const [cats, setCats] = useState([]);
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState("");
+  const [pmin, setPmin] = useState("");
+  const [pmax, setPmax] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState(null);
 
   const load = () => {
-    api.get("/products", { params: { include_inactive: true } }).then((r) => {
-      setItems(r.data);
-      setCats([...new Set(r.data.map((p) => p.category).filter(Boolean))].sort());
-    });
+    api.get("/products", { params: { include_inactive: true } }).then((r) => setItems(r.data));
   };
   useEffect(() => { load(); }, []);
 
   const save = async () => {
     if (!form.name.trim()) return toast.error("Nama produk wajib diisi");
     try {
-      const payload = { ...form, price: Number(form.price) || 0, cost_price: Number(form.cost_price) || 0, min_stock: Number(form.min_stock) || 0, category: form.category || "Umum" };
+      const payload = { ...form, price: Number(form.price) || 0, cost_price: Number(form.cost_price) || 0, min_stock: Number(form.min_stock) || 0 };
       if (editId) await api.put(`/products/${editId}`, payload);
       else await api.post("/products", payload);
       toast.success(editId ? "Produk diperbarui" : "Produk ditambahkan");
@@ -37,7 +34,7 @@ export default function Products() {
     } catch (e) { toast.error(apiErr(e)); }
   };
 
-  const openEdit = (p) => { setForm({ name: p.name, sku_code: p.sku_code, category: p.category, unit: p.unit, price: p.price, cost_price: p.cost_price || 0, min_stock: p.min_stock || 0, active: p.active }); setEditId(p.id); setOpen(true); };
+  const openEdit = (p) => { setForm({ name: p.name, sku_code: p.sku_code, unit: p.unit, price: p.price, cost_price: p.cost_price || 0, min_stock: p.min_stock || 0, active: p.active }); setEditId(p.id); setOpen(true); };
   const openNew = () => { setForm(empty); setEditId(null); setOpen(true); };
 
   const [impOpen, setImpOpen] = useState(false);
@@ -74,7 +71,11 @@ export default function Products() {
     setSelected(all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])]);
   };
 
-  const filtered = items.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!cat || p.category === cat));
+  const filtered = items
+    .filter((p) => p.name.toLowerCase().includes(q.toLowerCase())
+      && (pmin === "" || (p.price || 0) >= Number(pmin))
+      && (pmax === "" || (p.price || 0) <= Number(pmax)))
+    .sort((a, b) => (a.price || 0) - (b.price || 0) || a.name.localeCompare(b.name));
 
   return (
     <div>
@@ -90,23 +91,20 @@ export default function Products() {
           <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input data-testid="product-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari produk..." className="w-full h-10 pl-10 pr-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
         </div>
-        <select data-testid="product-category-filter" value={cat} onChange={(e) => setCat(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none">
-          <option value="">Semua Kategori</option>
-          {cats.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        <input data-testid="product-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+        <input data-testid="product-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
       </div>
 
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[640px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="px-4 py-3 w-10"><input type="checkbox" data-testid="select-all-products" checked={filtered.length > 0 && filtered.every((p) => selected.includes(p.id))} onChange={toggleAll} /></th><th className="text-left px-4 py-3">Nama Produk</th><th className="text-left px-4 py-3">Kategori</th>{isOwner && <th className="text-right px-4 py-3">Harga Beli</th>}<th className="text-right px-4 py-3">Harga Jual</th><th className="text-right px-4 py-3">Min</th><th className="text-left px-4 py-3">Satuan</th><th className="px-4 py-3"></th></tr>
+            <tr><th className="px-4 py-3 w-10"><input type="checkbox" data-testid="select-all-products" checked={filtered.length > 0 && filtered.every((p) => selected.includes(p.id))} onChange={toggleAll} /></th><th className="text-left px-4 py-3">Nama Produk</th>{isOwner && <th className="text-right px-4 py-3">Harga Beli</th>}<th className="text-right px-4 py-3">Harga Jual</th><th className="text-right px-4 py-3">Min</th><th className="text-left px-4 py-3">Satuan</th><th className="px-4 py-3"></th></tr>
           </thead>
           <tbody>
             {filtered.map((p) => (
               <tr key={p.id} className={`border-t border-border hover:bg-slate-50 transition-colors ${selected.includes(p.id) ? "bg-blue-50/50" : ""}`} data-testid={`product-row-${p.id}`}>
                 <td className="px-4 py-3"><input type="checkbox" data-testid={`select-product-${p.id}`} checked={selected.includes(p.id)} onChange={() => toggleOne(p.id)} /></td>
                 <td className="px-4 py-3 font-medium">{p.name}</td>
-                <td className="px-4 py-3"><span className="text-xs bg-slate-100 rounded px-2 py-1">{p.category || "Umum"}</span></td>
                 {isOwner && <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(p.cost_price)}</td>}
                 <td className="px-4 py-3 text-right tabular-nums">{rp(p.price)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{p.min_stock || 0}</td>
@@ -123,10 +121,7 @@ export default function Products() {
           <DialogHeader><DialogTitle>{editId ? "Edit Produk" : "Tambah Produk"}</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div><label className="text-sm font-medium">Nama Produk / Varian</label><input data-testid="product-name-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="cth: Kopi Sachet - Mocha" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><label className="text-sm font-medium">Kategori</label><input data-testid="product-category-input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="cth: Minuman" list="cat-list" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /><datalist id="cat-list">{cats.map((c) => <option key={c} value={c} />)}</datalist></div>
-              <div><label className="text-sm font-medium">Satuan</label><input data-testid="product-unit-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-            </div>
+            <div><label className="text-sm font-medium">Satuan</label><input data-testid="product-unit-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div className="grid grid-cols-2 gap-3">
               {isOwner && <div><label className="text-sm font-medium">Harga Beli (Rp)</label><input data-testid="product-cost-input" type="number" min="0" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>}
               <div><label className="text-sm font-medium">Harga Jual (Rp)</label><input data-testid="product-price-input" type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>

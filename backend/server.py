@@ -545,6 +545,134 @@ async def receive_refill(rid: str, body: ReceiveBody, user: dict = Depends(get_c
         await db.refills.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
     return await db.refills.find_one({"id": rid}, {"_id": 0})
 
+# ---------------- Restok Pagi (warehouse-initiated, no request step) ----------------
+class RestockShipItem(BaseModel):
+    product_id: str
+    shipped_qty: int
+
+class RestockCreateBody(BaseModel):
+    branch_id: str
+    note: Optional[str] = ""
+    items: List[RestockShipItem]
+
+class RestockReceiveItem(BaseModel):
+    product_id: str
+    received_qty: int
+
+class RestockReceiveBody(BaseModel):
+    action: str
+    note: Optional[str] = ""
+    items: List[RestockReceiveItem]
+
+class RestockReShipBody(BaseModel):
+    note: Optional[str] = ""
+    items: List[RestockShipItem]
+
+@api.get("/restocks/prefill/{branch_id}")
+async def restock_prefill(branch_id: str, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    br = await db.branches.find_one({"id": branch_id})
+    if not br:
+        raise HTTPException(status_code=404, detail="Cabang tidak ditemukan")
+    last = await db.closings.find_one({"branch_id": branch_id}, sort=[("created_at", -1)])
+    last_map = {}
+    if last:
+        for it in last.get("items", []):
+            last_map[it["product_id"]] = it.get("closing", 0)
+    prods = await db.products.find({"active": True}, {"_id": 0}).to_list(3000)
+    prods.sort(key=lambda p: (p.get("price", 0), (p.get("name") or "").lower()))
+    out = [{"product_id": p["id"], "name": p["name"], "price": p.get("price", 0), "unit": p.get("unit", "pcs"),
+            "last_closing_qty": last_map.get(p["id"], 0)} for p in prods]
+    return {"branch_id": branch_id, "branch_name": br["name"], "last_closing_date": last.get("date") if last else None, "products": out}
+
+@api.post("/restocks")
+async def create_restock(body: RestockCreateBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    br = await db.branches.find_one({"id": body.branch_id})
+    if not br:
+        raise HTTPException(status_code=404, detail="Cabang tidak ditemukan")
+    prods = await product_map()
+    items = []
+    for i in body.items:
+        if i.shipped_qty and i.shipped_qty > 0:
+            p = prods.get(i.product_id, {})
+            items.append({"product_id": i.product_id, "name": p.get("name", "?"),
+                          "requested_qty": i.shipped_qty, "shipped_qty": i.shipped_qty, "received_qty": None})
+    if not items:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty kirim")
+    doc = {"id": str(uuid.uuid4()), "kind": "restock", "branch_id": body.branch_id, "branch_name": br["name"],
+           "note": body.note or "", "items": items, "status": "shipped",
+           "created_by": user["name"], "created_at": now_iso(), "ship_date": today_str(),
+           "history": [{"status": "shipped", "by": user["name"], "at": now_iso(), "note": body.note or ""}]}
+    await db.restocks.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/restocks")
+async def list_restocks(status: Optional[str] = None, user: dict = Depends(get_current_user)):
+    q = {}
+    if user["role"] == "branch_staff":
+        q["branch_id"] = user["branch_id"]
+    if status:
+        q["status"] = status
+    return await db.restocks.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+
+@api.get("/restocks/{rid}")
+async def get_restock(rid: str, user: dict = Depends(get_current_user)):
+    r = await db.restocks.find_one({"id": rid}, {"_id": 0})
+    if not r:
+        raise HTTPException(status_code=404, detail="Tidak ditemukan")
+    if user["role"] == "branch_staff" and r["branch_id"] != user["branch_id"]:
+        raise HTTPException(status_code=403, detail="Akses ditolak")
+    return r
+
+@api.put("/restocks/{rid}/ship")
+async def reship_restock(rid: str, body: RestockReShipBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    r = await db.restocks.find_one({"id": rid})
+    if not r:
+        raise HTTPException(status_code=404, detail="Tidak ditemukan")
+    if r["status"] not in ("shipped", "disputed"):
+        raise HTTPException(status_code=400, detail="Restok tidak bisa diubah")
+    ship_map = {i.product_id: i.shipped_qty for i in body.items}
+    for it in r["items"]:
+        if it["product_id"] in ship_map:
+            it["shipped_qty"] = ship_map[it["product_id"]]
+    hist = r.get("history", [])
+    hist.append({"status": "shipped", "by": user["name"], "at": now_iso(), "note": body.note or ""})
+    await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "shipped", "history": hist}})
+    return await db.restocks.find_one({"id": rid}, {"_id": 0})
+
+@api.put("/restocks/{rid}/receive")
+async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depends(get_current_user)):
+    require_staff(user)
+    r = await db.restocks.find_one({"id": rid})
+    if not r:
+        raise HTTPException(status_code=404, detail="Tidak ditemukan")
+    if r["branch_id"] != user["branch_id"]:
+        raise HTTPException(status_code=403, detail="Akses ditolak")
+    if r["status"] != "shipped":
+        raise HTTPException(status_code=400, detail="Barang belum dikirim gudang")
+    rec_map = {i.product_id: i.received_qty for i in body.items}
+    for it in r["items"]:
+        it["received_qty"] = rec_map.get(it["product_id"], 0)
+    hist = r.get("history", [])
+    if body.action == "dispute":
+        if not (body.note or "").strip():
+            raise HTTPException(status_code=400, detail="Isi catatan ketidaksesuaian dulu")
+        hist.append({"status": "disputed", "by": user["name"], "at": now_iso(), "note": body.note})
+        await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
+    else:
+        for it in r["items"]:
+            qty = it.get("received_qty") or 0
+            if qty > 0:
+                await adjust_warehouse(it["product_id"], -qty)
+                await adjust_branch(r["branch_id"], it["product_id"], qty)
+        hist.append({"status": "completed", "by": user["name"], "at": now_iso(), "note": body.note})
+        await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
+    return await db.restocks.find_one({"id": rid}, {"_id": 0})
+
+
 # ---------------- Closing ----------------
 @api.post("/closings")
 async def create_closing(body: ClosingBody, user: dict = Depends(get_current_user)):
@@ -1054,7 +1182,7 @@ async def delete_purchase(pid: str, user: dict = Depends(get_current_user)):
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):
     require_owner(user)
-    for coll in ("closings", "refills", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in"):
+    for coll in ("closings", "refills", "restocks", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in"):
         await db[coll].delete_many({})
     await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": 0.0}}, upsert=True)
     return {"ok": True}

@@ -13,6 +13,8 @@ import Inbound from "@/pages/Inbound";
 import BranchStock from "@/pages/BranchStock";
 import Refills from "@/pages/Refills";
 import RefillDetail from "@/pages/RefillDetail";
+import RestokPage from "@/pages/RestokPage";
+import RestokDetail from "@/pages/RestokDetail";
 import Closing from "@/pages/Closing";
 import ProfitReport from "@/pages/ProfitReport";
 import OpexPage from "@/pages/OpexPage";
@@ -41,6 +43,8 @@ function App() {
           <Route path="/" element={page(<Dashboard />, ALL)} />
           <Route path="/refills" element={page(<Refills />, ALL)} />
           <Route path="/refills/:id" element={page(<RefillDetail />, ALL)} />
+          <Route path="/restock" element={page(<RestokPage />, ALL)} />
+          <Route path="/restock/:id" element={page(<RestokDetail />, ALL)} />
           <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
           <Route path="/branch-stock" element={page(<BranchStock />, ["owner", "branch_staff"])} />
           <Route path="/warehouse" element={page(<WarehouseStock />, WH)} />

@@ -6,11 +6,11 @@ import { toast } from "sonner";
 
 export default function Closing() {
   const [products, setProducts] = useState([]);
-  const [cats, setCats] = useState([]);
   const [stock, setStock] = useState({});
   const [closing, setClosing] = useState({});
   const [q, setQ] = useState("");
-  const [cat, setCat] = useState("");
+  const [pmin, setPmin] = useState("");
+  const [pmax, setPmax] = useState("");
   const [operational, setOperational] = useState("");
   const [cash, setCash] = useState("");
   const [qris, setQris] = useState("");
@@ -26,7 +26,7 @@ export default function Closing() {
         const m = {}; s.data.forEach((x) => (m[x.product_id] = x.qty)); setStock(m);
       });
     });
-    api.get("/products").then((r) => { setProducts(r.data); setCats([...new Set(r.data.map((p) => p.category).filter(Boolean))].sort()); });
+    api.get("/products").then((r) => setProducts(r.data));
     loadHistory();
   }, []);
 
@@ -34,7 +34,11 @@ export default function Closing() {
 
   const priceOf = (id) => products.find((p) => p.id === id)?.price || 0;
 
-  const rows = products.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (!cat || p.category === cat));
+  const rows = products
+    .filter((p) => p.name.toLowerCase().includes(q.toLowerCase())
+      && (pmin === "" || (p.price || 0) >= Number(pmin))
+      && (pmax === "" || (p.price || 0) <= Number(pmax)))
+    .sort((a, b) => (a.price || 0) - (b.price || 0) || a.name.localeCompare(b.name));
 
   const totals = Object.entries(closing).reduce((acc, [id, v]) => {
     if (v === "" || v == null) return acc;
@@ -73,10 +77,8 @@ export default function Closing() {
               <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input data-testid="closing-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari produk..." className="w-full h-10 pl-10 pr-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             </div>
-            <select data-testid="closing-category-filter" value={cat} onChange={(e) => setCat(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none">
-              <option value="">Semua Kategori</option>
-              {cats.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <input data-testid="closing-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+            <input data-testid="closing-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
           </div>
 
           <div className="bg-white border border-border rounded-md overflow-x-auto max-h-[55vh] overflow-y-auto">
@@ -92,7 +94,7 @@ export default function Closing() {
                   const sold = has ? sys - Number(c) : null;
                   return (
                     <tr key={p.id} className="border-t border-border hover:bg-slate-50 transition-colors">
-                      <td className="px-3 py-2 font-medium">{p.name}<div className="text-xs text-muted-foreground">{p.category} • {rp(p.price)}</div></td>
+                      <td className="px-3 py-2 font-medium">{p.name}<div className="text-xs text-muted-foreground">{rp(p.price)}</div></td>
                       <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{sys}</td>
                       <td className="px-3 py-2 text-right"><input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
                       <td className={`px-3 py-2 text-right font-head font-bold tabular-nums ${sold > 0 ? "text-green-700" : sold < 0 ? "text-red-600" : "text-muted-foreground"}`}>{sold ?? "-"}</td>

@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend E2E testing of the new Restok Pagi module + Products (no Kategori) + price filters across Products/Refill/Closing + RBAC. All requested flows PASS. No frontend or backend defects found in this iteration.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/test_reports/iteration_6.json"
+  ],
+  "action_items": [
+    "DATA REVERT (mandatory — no delete-restock endpoint): I created ONE QA restock that was fully confirmed by the branch, which incremented real branch stock. Please revert via Mongo script (identical shape to previous cleanups): (a) delete restock document with id = 'd7fa47db-198d-45dd-8b14-67e4e3f1388a', (b) decrement branch stock for branch_id='branch-1', product_id='b112477d-1bbb-4c84-ae7f-12856cfe0036' by 3, (c) increment warehouse stock for that same product_id by 3. Note field on the restock is 'QA-TEST-DO-REVERT' so you can also grep by that."
+  ],
+  "critical_code_review_comments": [
+    "RestokPage: 'Sisa stok semalam' comes from last closing snapshot; if a branch has never had a closing, all rows show 0 — currently handled with the subtext '(belum ada closing)'. Good UX.",
+    "RestokPage price filter uses <input type=\"number\"> without input debounce; fine for 133 rows but consider debouncing on larger catalogs.",
+    "RestokDetail computes items = r.items.filter(!onlyQty || shipped>0). If shipped_qty is 0 and status is disputed/completed, staff-side view will hide it even if received_qty >0. Minor edge case — likely OK because staff can't send qty 0 anyway. Consider using (shipped_qty>0 || received_qty>0) to be safe.",
+    "The Refills dialog and Closing tab correctly replaced category with price-min/price-max testids as specified.",
+    "Nice touch: RestokPage 'Hanya yang diisi' updates as user types; product row count updates immediately.",
+    "Toaster message on receive says 'Serah terima selesai, stok cabang bertambah' — clear and Indonesian-first, matches app language."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (already curl-verified per main agent)", "frontend": "100% (7/7 flows passed)"},
+  "test_credentials": "owner: gagahjayacorp@gmail.com/gudang123 · warehouse_admin: gudang@gagahjaya.com/gudang123 · branch_staff: cabang1@gagahjaya.com/cabang123",
+  "seed_data_creation": "1) Products QA: created 'QA Zed Product' price 12345 → renamed to 'QA Zed Product Edited' → bulk-deleted. CLEANED. 2) Restok Pagi QA: Admin Gudang shipped 3 Bks of product_id='b112477d-1bbb-4c84-ae7f-12856cfe0036' (Dalill Hitam 20 List Silver) to branch_id='branch-1' (Cabang 1); Staff Cabang 1 confirmed → status Selesai → branch stock incremented by 3. NOT auto-cleaned (no delete-restock endpoint). Restock doc id='d7fa47db-198d-45dd-8b14-67e4e3f1388a', note='QA-TEST-DO-REVERT'. Main agent must revert via Mongo.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All Restok Pagi features work end-to-end. Verified: /products has no Kategori column/input, product-price-min/max filter works, sorted by Harga Jual asc then name. Owner CRUD (create/edit/bulk-delete) works. Admin Gudang sees nav-restock and can create restocks via new-restock-btn; branch dropdown lists Cabang 1-5; picking a branch loads 133 SKUs (restocks/prefill endpoint returns them sorted by price asc). Search, restock-price-min/max, and restock-only-filled toggle all filter the prefill table correctly. Submit posts POST /api/restocks, new row shows StatusBadge 'Serah Terima'. Staff Cabang 1 has nav-restock BUT no new-restock-btn; opens restock detail with restock-only-qty-toggle=true by default, enters received qty, clicks restock-confirm-btn → PUT /api/restocks/{id}/receive with confirm → status Selesai and toast 'Serah terima selesai, stok cabang bertambah'. Verified on Closing form: Dalill Hitam 20 List Silver SISTEM=3 confirming branch stock write. RBAC: Admin Gudang does NOT see finance/opex/laporan menus; Staff Cabang does not see any create/finance menus; no menus regressed.",
+  "rca of the issue": "N/A — no defects."
+}
