@@ -81,28 +81,23 @@ export default function Closing() {
             <input data-testid="closing-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
           </div>
 
-          <div className="bg-white border border-border rounded-md overflow-x-auto max-h-[55vh] overflow-y-auto">
-            <table className="w-full text-sm min-w-[560px]">
-              <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider sticky top-0">
-                <tr><th className="text-left px-3 py-3">Produk</th><th className="text-right px-3 py-3 w-24">Sistem</th><th className="text-right px-3 py-3 w-28">Sisa Fisik</th><th className="text-right px-3 py-3 w-20">Terjual</th></tr>
-              </thead>
-              <tbody>
-                {rows.map((p) => {
-                  const sys = stock[p.id] || 0;
-                  const c = closing[p.id];
-                  const has = c !== "" && c != null;
-                  const sold = has ? sys - Number(c) : null;
-                  return (
-                    <tr key={p.id} className="border-t border-border hover:bg-slate-50 transition-colors">
-                      <td className="px-3 py-2 font-medium">{p.name}<div className="text-xs text-muted-foreground">{rp(p.price)}</div></td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{sys}</td>
-                      <td className="px-3 py-2 text-right"><input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
-                      <td className={`px-3 py-2 text-right font-head font-bold tabular-nums ${sold > 0 ? "text-green-700" : sold < 0 ? "text-red-600" : "text-muted-foreground"}`}>{sold ?? "-"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="bg-white border border-border rounded-md max-h-[55vh] overflow-y-auto">
+            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Sistem · Terjual)</span><span className="w-20 text-right">Sisa Fisik</span></div>
+            {rows.map((p) => {
+              const sys = stock[p.id] || 0;
+              const c = closing[p.id];
+              const has = c !== "" && c != null;
+              const sold = has ? sys - Number(c) : null;
+              return (
+                <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border hover:bg-slate-50 transition-colors">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium leading-tight break-words">{p.name}</div>
+                    <div className="text-xs text-muted-foreground">{rp(p.price)} · Sistem {sys} · Terjual <span className={sold > 0 ? "text-green-700 font-semibold" : sold < 0 ? "text-red-600 font-semibold" : ""}>{sold ?? "-"}</span></div>
+                  </div>
+                  <input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                </div>
+              );
+            })}
           </div>
 
           <div className="mt-4 grid md:grid-cols-2 gap-4">

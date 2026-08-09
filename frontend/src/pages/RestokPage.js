@@ -103,20 +103,15 @@ export default function RestokPage() {
                 <label className="flex items-center gap-1.5 text-sm cursor-pointer whitespace-nowrap"><input data-testid="restock-only-filled" type="checkbox" checked={onlyFilled} onChange={(e) => setOnlyFilled(e.target.checked)} /> Hanya yang diisi</label>
               </div>
               <p className="text-xs text-muted-foreground">Sisa stok semalam diambil dari closing terakhir cabang{prefill.last_closing_date ? ` (${prefill.last_closing_date})` : " (belum ada closing)"}.</p>
-              <div className="max-h-80 overflow-auto border border-border rounded-md min-w-0 w-full">
-                <table className="w-full text-sm min-w-[360px]">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2 w-28">Sisa Semalam</th><th className="text-right px-3 py-2 w-28">Qty Kirim</th></tr></thead>
-                  <tbody>
-                    {rows.map((p) => (
-                      <tr key={p.product_id} className="border-t border-border">
-                        <td className="px-3 py-1.5">{p.name}<span className="text-xs text-muted-foreground ml-1">· {rp(p.price)}</span></td>
-                        <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{p.last_closing_qty}</td>
-                        <td className="px-3 py-1.5 text-right"><input data-testid={`restock-qty-${p.product_id}`} type="number" min="0" value={qty[p.product_id] || ""} onChange={(e) => setQty({ ...qty, [p.product_id]: e.target.value })} className="w-24 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
-                      </tr>
-                    ))}
-                    {rows.length === 0 && <tr><td colSpan={3} className="px-3 py-8 text-center text-muted-foreground">Tidak ada produk sesuai filter.</td></tr>}
-                  </tbody>
-                </table>
+              <div className="max-h-80 overflow-y-auto border border-border rounded-md">
+                <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Sisa Semalam)</span><span className="w-20 text-right">Qty Kirim</span></div>
+                {rows.map((p) => (
+                  <div key={p.product_id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
+                    <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)} · Sisa semalam: {p.last_closing_qty}</div></div>
+                    <input data-testid={`restock-qty-${p.product_id}`} type="number" min="0" value={qty[p.product_id] || ""} onChange={(e) => setQty({ ...qty, [p.product_id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                  </div>
+                ))}
+                {rows.length === 0 && <div className="px-3 py-8 text-center text-muted-foreground">Tidak ada produk sesuai filter.</div>}
               </div>
             </>
           )}

@@ -61,33 +61,21 @@ export default function RefillDetail() {
       </div>
       <p className="text-sm text-muted-foreground mb-6">Diajukan oleh {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}{r.note ? ` • "${r.note}"` : ""}</p>
 
-      <div className="bg-white border border-border rounded-md overflow-x-auto mb-6">
-        <table className="w-full text-sm min-w-[480px]">
-          <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr>
-              <th className="text-left px-4 py-3">Produk</th>
-              <th className="text-right px-4 py-3">Diminta</th>
-              {showShipped && <th className="text-right px-4 py-3">Dikirim</th>}
-              {(showReceived) && <th className="text-right px-4 py-3">Diterima</th>}
-              {(adminCanShip || staffCanReceive) && <th className="text-right px-4 py-3 w-32">{adminCanShip ? "Qty Kirim" : "Qty Diterima"}</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {r.items.map((it) => (
-              <tr key={it.product_id} className="border-t border-border">
-                <td className="px-4 py-2.5 font-medium">{it.name}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{it.requested_qty}</td>
-                {showShipped && <td className="px-4 py-2.5 text-right tabular-nums">{it.shipped_qty ?? "-"}</td>}
-                {showReceived && <td className={`px-4 py-2.5 text-right tabular-nums ${it.received_qty != null && it.received_qty !== it.shipped_qty ? "text-orange-600 font-semibold" : ""}`}>{it.received_qty ?? "-"}</td>}
-                {(adminCanShip || staffCanReceive) && (
-                  <td className="px-4 py-2.5 text-right">
-                    <input data-testid={`qty-input-${it.product_id}`} type="number" min="0" value={vals[it.product_id] ?? ""} onChange={(e) => setVals({ ...vals, [it.product_id]: e.target.value })} className="w-24 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="bg-white border border-border rounded-md mb-6 overflow-hidden">
+        <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Produk</span><span className="w-24 text-right">{(adminCanShip || staffCanReceive) ? (adminCanShip ? "Qty Kirim" : "Qty Diterima") : (showReceived ? "Diterima" : "Diminta")}</span></div>
+        {r.items.map((it) => (
+          <div key={it.product_id} className="flex items-center gap-2 px-4 py-2.5 border-t border-border">
+            <div className="flex-1 min-w-0">
+              <div className="font-medium leading-tight break-words">{it.name}</div>
+              <div className="text-xs text-muted-foreground">Diminta {it.requested_qty}{showShipped ? ` · Dikirim ${it.shipped_qty ?? "-"}` : ""}{showReceived ? ` · Diterima ${it.received_qty ?? "-"}` : ""}</div>
+            </div>
+            {(adminCanShip || staffCanReceive) ? (
+              <input data-testid={`qty-input-${it.product_id}`} type="number" min="0" value={vals[it.product_id] ?? ""} onChange={(e) => setVals({ ...vals, [it.product_id]: e.target.value })} className="w-24 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+            ) : (
+              <div className={`w-24 shrink-0 text-right font-head font-bold tabular-nums ${showReceived && it.received_qty != null && it.received_qty !== it.shipped_qty ? "text-orange-600" : ""}`}>{showReceived ? (it.received_qty ?? "-") : it.requested_qty}</div>
+            )}
+          </div>
+        ))}
       </div>
 
       {/* Action panels */}

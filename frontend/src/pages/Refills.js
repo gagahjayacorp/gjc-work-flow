@@ -78,18 +78,14 @@ export default function Refills() {
             <input data-testid="refill-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="flex-1 min-w-0 h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             <input data-testid="refill-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="flex-1 min-w-0 h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
           </div>
-          <div className="max-h-72 overflow-auto border border-border rounded-md min-w-0 w-full">
-            <table className="w-full text-sm min-w-[320px]">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2 w-28">Qty Minta</th></tr></thead>
-              <tbody>
-                {filteredProducts.map((p) => (
-                  <tr key={p.id} className="border-t border-border">
-                    <td className="px-3 py-1.5">{p.name}<span className="text-xs text-muted-foreground ml-1">· {rp(p.price)}</span></td>
-                    <td className="px-3 py-1.5 text-right"><input data-testid={`refill-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-24 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="max-h-72 overflow-y-auto border border-border rounded-md">
+            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-20 text-right">Qty Minta</span></div>
+            {filteredProducts.map((p) => (
+              <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
+                <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}</div></div>
+                <input data-testid={`refill-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              </div>
+            ))}
           </div>
           <DialogFooter><button data-testid="submit-refill-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Ajukan ke Gudang</button></DialogFooter>
         </DialogContent>

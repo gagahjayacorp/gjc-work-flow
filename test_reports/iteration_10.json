@@ -1,0 +1,26 @@
+{
+  "summary": "Mobile 390x844 horizontal-scroll regression verified across all 4 required product-list screens plus desktop 1920 regression. All screens PASS: document.documentElement.scrollWidth === clientWidth === 390 (or 1920 desktop) — NO horizontal scrolling anywhere. Screens verified: /closing (Staff Cabang, Input Closing tab, 133 products loaded), /refills 'Ajukan Refill' dialog (Staff Cabang, 133 products), /restock 'Restok Baru' dialog (Admin Gudang, prefill loaded for Cabang 1 with 133 products), and desktop /refills, /restock and restock dialog. Product name renders left with subtitle (harga · Sistem X · Terjual Y / harga · Sisa semalam: X / harga), qty input pinned right within viewport (right edge 342-361px on 390 viewport). Typing into closing-qty-* correctly updated 'Terjual' in the subtitle live (typed 5 → 'Terjual -5' displayed). Refill-qty and restock-qty inputs also accepted input. No data was submitted (no closings saved, no refills created, no restocks shipped) per data-safety instructions. RefillDetail/RestokDetail could NOT be exercised on-device because the current dataset has ZERO refills/restocks in any status (completed, shipped, disputed, pending) for either cabang1 or gudang accounts — filter-completed and filter-shipped lists returned empty. Code inspection of RefillDetail.js line 64-78 and RestokDetail.js line 62-76 confirms same flex-row pattern (flex-1 min-w-0 for name/subtitle, w-24 shrink-0 for qty input or value) so mobile behaviour should be identical; recommend main agent seed at least one completed refill so a next iteration can visually confirm.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: seed at least one refill in 'shipped' and 'completed' status so RefillDetail/RestokDetail mobile layouts can be visually verified end-to-end in the next test iteration (code review of these two files confirms the same flex pattern is applied)."
+  ],
+  "critical_code_review_comments": [
+    "Closing.js/Refills.js/RestokPage.js: consistent flex-row pattern with flex-1 min-w-0 + shrink-0 fixed-width input works correctly on 390 viewport; break-words on product name allows 2-line wrap without overflow. No min-w-* on rows — good.",
+    "RefillDetail.js and RestokDetail.js follow the same pattern; not exercised at runtime due to empty dataset, but static review confirms parity.",
+    "Refills.js DialogContent has grid-cols-[minmax(0,1fr)] class which is a template-column value applied to a grid — works because shadcn Dialog uses grid; keeps children from overflowing. Same in RestokPage. Good defensive fix."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all reachable screens pass)"},
+  "test_credentials": "cabang1@gagahjaya.com/cabang123, gudang@gagahjaya.com/gudang123 — both valid.",
+  "seed_data_creation": "None. Data-safety respected: no closings/refills/restocks submitted.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "If user reports issues on RefillDetail/RestokDetail, seed a completed refill first (empty dataset today). Measurements done: closing-qty right edge 361/390, refill-qty 342/390, restock-qty 342/390 — all inside viewport with margin.",
+  "rca of the issue": "N/A — fix verified working."
+}
