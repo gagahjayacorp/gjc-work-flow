@@ -1190,7 +1190,7 @@ async def finance_ledger():
         amt = cash + qris
         if amt:
             entries.append({"date": c.get("date"), "type": "in", "category": "Closing Cabang",
-                            "description": f"{c.get('branch_name', 'Cabang')} — Cash + QRIS", "amount": amt, "ref": c.get("id"),
+                            "description": f"{c.get('branch_name', 'Cabang')}", "amount": amt, "ref": c.get("id"),
                             "detail": {"cash": cash, "qris": qris,
                                        "bundling_15": (c.get("bundling_25") or 0) * 1000,
                                        "bundling_28": (c.get("bundling_29") or 0) * 2000,
