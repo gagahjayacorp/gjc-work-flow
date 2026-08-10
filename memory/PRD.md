@@ -101,6 +101,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Penjualan Langsung**: tambah kolom **Diskon** (total = subtotal − diskon); menu kini **Owner-only** (dihapus dari Admin Gudang; API require_owner).
 - Diverifikasi testing agent 100% (iteration_12); backend curl-verified (opname set/restore, koreksi delta +1, diskon 20k−3k=17k, admin-gudang direct-sales 403). Testing agent memperbaiki 1 duplicate import ClipboardText di Layout.js.
 
+## Implemented (2026-08-10 — update 13: Format uang & logika diskon closing)
+- Semua tampilan uang (`rp` helper) kini **tanpa desimal** (dibulatkan).
+- **Barang Masuk (Inbound)** dikonfirmasi menambah stok gudang otomatis (curl + testing agent verified; user sebelumnya bingung karena baseline stok negatif dari over-receiving lama — bisa dirapikan via Penyesuaian Stok).
+- **Diskon Closing** diperbarui: **Bundling 15k** (dulu 25k) = Rp1.000/paket; **Bundling 28k** (dulu 29k) = Rp2.000/paket; Total Diskon = (qty 15k×1000) + (qty 28k×2000) + Diskon Partai. Frontend & backend selaras; diverifikasi testing agent 100% (iteration_13). Catatan: key API internal tetap bundling_25 (=15k) & bundling_29 (=28k).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

@@ -44,7 +44,7 @@ export default function Closing() {
     acc.sold += sold; acc.omzet += sold * priceOf(id); acc.count += 1;
     return acc;
   }, { sold: 0, omzet: 0, count: 0 });
-  const totalDiscount = (Number(bundle25) || 0) * 1000 + (Number(bundle29) || 0) * 1000 + (Number(partai) || 0);
+  const totalDiscount = (Number(bundle25) || 0) * 1000 + (Number(bundle29) || 0) * 2000 + (Number(partai) || 0);
   const profit = totals.omzet - totalDiscount - (Number(operational) || 0);
   const moneyIn = (Number(cash) || 0) + (Number(qris) || 0) + totalDiscount + (Number(operational) || 0);
   const selisih = moneyIn - totals.omzet;
@@ -106,12 +106,12 @@ export default function Closing() {
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-sm font-medium">Total Cash (Rp)</label><input data-testid="total-cash-input" type="number" min="0" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Total QRIS (Rp)</label><input data-testid="total-qris-input" type="number" min="0" value={qris} onChange={(e) => setQris(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Bundling 25k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Bundling 29k (jml paket)</label><input data-testid="bundling-29-input" type="number" min="0" value={bundle29} onChange={(e) => setBundle29(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Bundling 15k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Bundling 28k (jml paket)</label><input data-testid="bundling-29-input" type="number" min="0" value={bundle29} onChange={(e) => setBundle29(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><input data-testid="diskon-partai-input" type="number" min="0" value={partai} onChange={(e) => setPartai(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
-              <div className="text-xs text-muted-foreground bg-slate-50 rounded px-3 py-2" data-testid="total-diskon">Total Diskon: <b className="text-slate-900">{rp(totalDiscount)}</b> <span className="text-[11px]">= Bundling 25k {rp((Number(bundle25) || 0) * 1000)} + Bundling 29k {rp((Number(bundle29) || 0) * 1000)} + Partai {rp(Number(partai) || 0)}</span></div>
+              <div className="text-xs text-muted-foreground bg-slate-50 rounded px-3 py-2" data-testid="total-diskon">Total Diskon: <b className="text-slate-900">{rp(totalDiscount)}</b> <span className="text-[11px]">= Bundling 15k {rp((Number(bundle25) || 0) * 1000)} + Bundling 28k {rp((Number(bundle29) || 0) * 2000)} + Partai {rp(Number(partai) || 0)}</span></div>
             </div>
             <div className="bg-primary text-white rounded-md p-5 flex flex-col justify-between">
               <div>
