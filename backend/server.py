@@ -1211,7 +1211,8 @@ async def finance_ledger():
     async for s in db.direct_sales.find({}):
         if s.get("total"):
             entries.append({"date": s.get("date"), "type": "in", "category": "Penjualan Langsung",
-                            "description": s.get("note") or f"{len(s.get('items', []))} barang", "amount": s.get("total", 0), "ref": s.get("id")})
+                            "description": s.get("note") or f"{len(s.get('items', []))} barang", "amount": s.get("total", 0), "ref": s.get("id"),
+                            "detail": {"cash": s.get("total", 0), "qris": 0, "bundling_15": 0, "bundling_28": 0, "partai": s.get("discount") or 0}})
     return entries
 
 @api.get("/finance/summary")
