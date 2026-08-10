@@ -13,6 +13,7 @@ export default function RefillDetail() {
   const [r, setR] = useState(null);
   const [vals, setVals] = useState({});
   const [note, setNote] = useState("");
+  const [correcting, setCorrecting] = useState(false);
 
   const load = () => api.get(`/refills/${id}`).then((res) => {
     setR(res.data);
@@ -48,6 +49,14 @@ export default function RefillDetail() {
   // determine editable qty column
   const adminCanShip = isWarehouse && (r.status === "pending" || r.status === "disputed");
   const staffCanReceive = !isWarehouse && r.status === "shipped";
+  const adminCanCorrect = isWarehouse && r.status === "completed";
+  const editable = adminCanShip || staffCanReceive || correcting;
+  const startCorrect = () => { const v = {}; r.items.forEach((it) => (v[it.product_id] = it.received_qty ?? it.shipped_qty ?? 0)); setVals(v); setCorrecting(true); };
+  const doCorrect = async () => {
+    const items = r.items.map((it) => ({ product_id: it.product_id, received_qty: Number(vals[it.product_id] || 0) }));
+    try { await api.put(`/refills/${id}/correct`, { items, note }); toast.success("Koreksi disimpan, selisih dikembalikan ke stok gudang"); setCorrecting(false); setNote(""); load(); }
+    catch (e) { toast.error(apiErr(e)); }
+  };
   const showShipped = ["shipped", "disputed", "completed"].includes(r.status);
   const showReceived = ["disputed", "completed"].includes(r.status);
 
@@ -62,14 +71,14 @@ export default function RefillDetail() {
       <p className="text-sm text-muted-foreground mb-6">Diajukan oleh {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}{r.note ? ` • "${r.note}"` : ""}</p>
 
       <div className="bg-white border border-border rounded-md mb-6 overflow-hidden">
-        <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Produk</span><span className="w-24 text-right">{(adminCanShip || staffCanReceive) ? (adminCanShip ? "Qty Kirim" : "Qty Diterima") : (showReceived ? "Diterima" : "Diminta")}</span></div>
+        <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Produk</span><span className="w-24 text-right">{editable ? (adminCanShip ? "Qty Kirim" : "Qty Diterima") : (showReceived ? "Diterima" : "Diminta")}</span></div>
         {[...r.items].sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((it) => (
           <div key={it.product_id} className="flex items-center gap-2 px-4 py-2.5 border-t border-border">
             <div className="flex-1 min-w-0">
               <div className="font-medium leading-tight break-words">{it.name}</div>
               <div className="text-xs text-muted-foreground">Diminta {it.requested_qty}{showShipped ? ` · Dikirim ${it.shipped_qty ?? "-"}` : ""}{showReceived ? ` · Diterima ${it.received_qty ?? "-"}` : ""}</div>
             </div>
-            {(adminCanShip || staffCanReceive) ? (
+            {editable ? (
               <input data-testid={`qty-input-${it.product_id}`} type="number" min="0" value={vals[it.product_id] ?? ""} onChange={(e) => setVals({ ...vals, [it.product_id]: e.target.value })} className="w-24 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             ) : (
               <div className={`w-24 shrink-0 text-right font-head font-bold tabular-nums ${showReceived && it.received_qty != null && it.received_qty !== it.shipped_qty ? "text-orange-600" : ""}`}>{showReceived ? (it.received_qty ?? "-") : it.requested_qty}</div>
@@ -112,6 +121,25 @@ export default function RefillDetail() {
       )}
 
       {/* History */}
+      {adminCanCorrect && !correcting && (
+        <div className="bg-white border border-border rounded-md p-5">
+          <h3 className="font-head font-bold mb-1">Koreksi Barang Diterima</h3>
+          <p className="text-sm text-muted-foreground mb-3">Perbaiki qty diterima jika ada salah input. Selisihnya otomatis dikembalikan ke stok gudang & disesuaikan di cabang.</p>
+          <button data-testid="refill-correct-btn" onClick={startCorrect} className="h-10 px-5 rounded-md border border-border text-primary font-semibold hover:bg-red-50 transition-colors">Koreksi Qty</button>
+        </div>
+      )}
+      {correcting && (
+        <div className="bg-white border border-amber-300 rounded-md p-5">
+          <h3 className="font-head font-bold mb-1">Mode Koreksi Aktif</h3>
+          <p className="text-sm text-muted-foreground mb-3">Ubah angka di kolom Qty di atas, lalu simpan.</p>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan koreksi (opsional)" className="w-full h-10 px-3 mb-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+          <div className="flex gap-2">
+            <button data-testid="refill-save-correct-btn" onClick={doCorrect} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan Koreksi</button>
+            <button onClick={() => { setCorrecting(false); load(); }} className="h-10 px-5 rounded-md border border-border font-semibold hover:bg-slate-50 transition-colors">Batal</button>
+          </div>
+        </div>
+      )}
+
       <div className="mt-6">
         <h3 className="font-head font-bold mb-3 flex items-center gap-2"><ClockCounterClockwise size={18} /> Riwayat Proses</h3>
         <div className="space-y-2">

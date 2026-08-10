@@ -545,6 +545,61 @@ async def receive_refill(rid: str, body: ReceiveBody, user: dict = Depends(get_c
         await db.refills.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
     return await db.refills.find_one({"id": rid}, {"_id": 0})
 
+# ---------------- Stock Opname & Koreksi (Owner/Admin Gudang) ----------------
+class OpnameItem(BaseModel):
+    product_id: str
+    qty: int
+
+class OpnameBody(BaseModel):
+    items: List[OpnameItem]
+
+@api.post("/warehouse/opname")
+async def warehouse_opname(body: OpnameBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    for i in body.items:
+        await db.warehouse_stock.update_one({"product_id": i.product_id}, {"$set": {"qty": i.qty}}, upsert=True)
+    return {"ok": True, "updated": len(body.items)}
+
+class CorrectItem(BaseModel):
+    product_id: str
+    received_qty: int
+
+class CorrectBody(BaseModel):
+    items: List[CorrectItem]
+    note: Optional[str] = ""
+
+async def _apply_correction(coll, rid: str, body: CorrectBody, user: dict, label: str):
+    r = await db[coll].find_one({"id": rid})
+    if not r:
+        raise HTTPException(status_code=404, detail="Tidak ditemukan")
+    if r.get("status") != "completed":
+        raise HTTPException(status_code=400, detail=f"Hanya {label} selesai yang bisa dikoreksi")
+    new_map = {i.product_id: i.received_qty for i in body.items}
+    for it in r["items"]:
+        if it["product_id"] in new_map:
+            old = it.get("received_qty") or 0
+            new = new_map[it["product_id"]]
+            delta = old - new
+            if delta != 0:
+                await adjust_warehouse(it["product_id"], delta)
+                await adjust_branch(r["branch_id"], it["product_id"], -delta)
+            it["received_qty"] = new
+    hist = r.get("history", [])
+    hist.append({"status": "corrected", "by": user["name"], "at": now_iso(), "note": body.note or "Koreksi qty diterima"})
+    await db[coll].update_one({"id": rid}, {"$set": {"items": r["items"], "corrected_by": user["name"], "corrected_at": now_iso(), "history": hist}})
+    return await db[coll].find_one({"id": rid}, {"_id": 0})
+
+@api.put("/refills/{rid}/correct")
+async def correct_refill(rid: str, body: CorrectBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    return await _apply_correction("refills", rid, body, user, "refill")
+
+@api.put("/restocks/{rid}/correct")
+async def correct_restock(rid: str, body: CorrectBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    return await _apply_correction("restocks", rid, body, user, "restok")
+
+
 # ---------------- Restok Pagi (warehouse-initiated, no request step) ----------------
 class RestockShipItem(BaseModel):
     product_id: str
@@ -775,11 +830,12 @@ class DirectSaleItem(BaseModel):
 class DirectSaleBody(BaseModel):
     date: Optional[str] = None
     note: Optional[str] = ""
+    discount: Optional[float] = 0
     items: List[DirectSaleItem]
 
 @api.post("/direct-sales")
 async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_current_user)):
-    require_warehouse(user)
+    require_owner(user)
     prods = await product_map()
     items = []
     total = 0.0
@@ -794,15 +850,18 @@ async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_curr
     if not items:
         raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
     items.sort(key=lambda x: (x["name"] or "").lower())
+    discount = body.discount or 0
+    subtotal = total
+    total = max(0.0, subtotal - discount)
     doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "note": body.note or "",
-           "items": items, "total": total, "created_by": user["name"], "created_at": now_iso()}
+           "items": items, "subtotal": subtotal, "discount": discount, "total": total, "created_by": user["name"], "created_at": now_iso()}
     await db.direct_sales.insert_one(doc)
     doc.pop("_id", None)
     return doc
 
 @api.get("/direct-sales")
 async def list_direct_sales(month: Optional[str] = None, user: dict = Depends(get_current_user)):
-    require_warehouse(user)
+    require_owner(user)
     q = {}
     if month:
         q["date"] = {"$regex": f"^{month}"}

@@ -17,6 +17,7 @@ import RestokPage from "@/pages/RestokPage";
 import RestokDetail from "@/pages/RestokDetail";
 import DirectSalePage from "@/pages/DirectSalePage";
 import AuditReport from "@/pages/AuditReport";
+import StockOpname from "@/pages/StockOpname";
 import Closing from "@/pages/Closing";
 import ProfitReport from "@/pages/ProfitReport";
 import OpexPage from "@/pages/OpexPage";
@@ -54,7 +55,8 @@ function App() {
           <Route path="/products" element={page(<Products />, WH)} />
           <Route path="/opex" element={page(<OpexPage />, ["owner"])} />
           <Route path="/profit" element={page(<ProfitReport />, ["owner"])} />
-          <Route path="/direct-sales" element={page(<DirectSalePage />, ["owner", "warehouse_admin"])} />
+          <Route path="/direct-sales" element={page(<DirectSalePage />, ["owner"])} />
+          <Route path="/opname" element={page(<StockOpname />, ["owner", "warehouse_admin"])} />
           <Route path="/audit" element={page(<AuditReport />, ["owner"])} />
           <Route path="/finance" element={page(<FinancePage />, ["owner"])} />
           <Route path="/purchases" element={page(<PurchasesPage />, ["owner"])} />

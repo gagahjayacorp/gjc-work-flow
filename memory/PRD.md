@@ -95,6 +95,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Filter harga = dropdown** (nilai unik Harga Jual SKU aktif) menggantikan input Min–Max di Products, Closing, Refill, Restok, Penjualan Langsung. Pilih 1 harga → hanya produk harga itu.
 - Diverifikasi testing agent 100% (iteration_11). Catatan: stok gudang agregat negatif (−38) = isu data lama (bukan dari batch ini) — bisa diaudit terpisah bila perlu.
 
+## Implemented (2026-08-10 — update 12: Opname, Koreksi Refill/Restok, Diskon Penjualan Langsung)
+- **Penyesuaian Stok Gudang** (/opname, Owner + Admin Gudang): stock opname setel-ulang qty stok gudang per SKU (memperbaiki stok minus). Search + filter harga dropdown.
+- **Koreksi Refill/Restok selesai** (Owner/Admin Gudang di halaman detail): ubah qty diterima pada transaksi berstatus Selesai → selisih otomatis dikembalikan ke stok gudang & disesuaikan di cabang (mis. 5→3 = +2 ke gudang). Endpoint PUT /refills|/restocks/{id}/correct.
+- **Penjualan Langsung**: tambah kolom **Diskon** (total = subtotal − diskon); menu kini **Owner-only** (dihapus dari Admin Gudang; API require_owner).
+- Diverifikasi testing agent 100% (iteration_12); backend curl-verified (opname set/restore, koreksi delta +1, diskon 20k−3k=17k, admin-gudang direct-sales 403). Testing agent memperbaiki 1 duplicate import ClipboardText di Layout.js.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

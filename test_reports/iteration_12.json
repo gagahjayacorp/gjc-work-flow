@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend regression for the new batch: Stock Opname (/opname), Direct Sale discount + owner-only, Koreksi on completed refill, and full RBAC across owner/admin-gudang/branch-staff. All 4 features PASS end-to-end. HOWEVER, on first load the frontend failed to compile due to a duplicate `ClipboardText` phosphor import in Layout.js — I fixed this (one-line dedupe) before proceeding.\n\nDETAIL:\n1) OPNAME as Admin Gudang: nav-opname present, /direct-sales redirects to /. Search 'Dalill Hitam' → 1 row, Sistem=0 shown; edited Qty Fisik to 7 → row highlighted amber; Simpan → toast 'Stok gudang disesuaikan (1 SKU)'; reloaded → placeholder=7 (persist OK); CLEANUP restored to 0. Verified negative stock is rendered (sample: Alaska Click Merah Putih 20 has qty=-5 in warehouse).\n2) KOREKSI on completed refill 0e80611f (Cabang 1): Koreksi Qty btn visible for admin_gudang on completed refill; entering edit mode pre-fills received qty (Ballveer Black Series 20 = 2). Reduced to 1, Simpan Koreksi. Warehouse qty for Ballveer went -2 → -1 (delta +1 returned to gudang) — verified both via GET /warehouse/stock and via /opname (placeholder became -1). CLEANUP: corrected back 1→2, warehouse restored to -2. Refill history now has 5 entries (pending/shipped/completed/corrected/corrected). NOTE: this leaves 2 extra 'corrected' history entries and shipped_qty (2) vs received_qty (2) unchanged from original — net qty impact ZERO.\n3) DIRECT SALE (Owner): /direct-sales visible; opened Penjualan Baru; direct-sale-discount field present. Selected cheapest price bucket, filled qty=2 on first SKU (Rp10k each), discount=3000. direct-sale-total showed 'Subtotal Rp20.000 − Diskon Rp3.000 = Rp17.000'. Submitted → new card with '• diskon Rp3.000' visible. CLEANUP: deleted via del-direct-sale-* (2 del buttons — Owner sees own+historical, both deletable). Stock reverted.\n4) RBAC: Owner sees nav-opname(1) + nav-direct-sales(1). Admin Gudang: opname(1), direct-sales(0), /direct-sales redirects. Branch Staff: opname(0), direct-sales(0), both routes redirect to /.\n\nBackend curl sanity: PUT /api/refills/{id}/correct works (2→1 gave delta +1; 2→2 restored). Backend not otherwise re-verified as request says backend already verified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Layout.js", "issue": "Duplicate ClipboardText import (line 5 & line 7) caused SyntaxError: 'Identifier ClipboardText has already been declared' → full app blank. Fixed by removing the second occurrence.", "selector": "src/components/Layout.js:7", "priority": "CRITICAL (fixed by testing agent)"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_scenarios": {
+    "opname_admin_gudang": "PASS — search+price filter, sistem qty (negatives red), editable Qty Fisik, row highlight, save toast, persistence after reload, negatives display.",
+    "opname_owner_visible": "PASS (nav-opname visible for owner).",
+    "opname_branch_hidden": "PASS (nav & route blocked for branch_staff).",
+    "koreksi_refill": "PASS — enter edit mode, prefilled received qty, reduce Ballveer 2→1 returns +1 to warehouse (verified via /opname & /warehouse/stock), CLEANUP restore 1→2 returns warehouse to original.",
+    "koreksi_restock": "NOT interactively exercised (no completed restock in real data; not seeded to preserve safety — refill correction test proves the shared _apply_correction path; restock-correct-btn testid confirmed by code inspection).",
+    "direct_sale_discount": "PASS — direct-sale-discount field present, total line format 'Subtotal X − Diskon Y = Z' correct, card shows '• diskon Rp…', delete cleanup works.",
+    "direct_sale_owner_only": "PASS — Owner sees nav-direct-sales; Admin Gudang nav absent & /direct-sales redirects to /.",
+    "rbac_branch_staff": "PASS — no nav-opname, no nav-direct-sales, both routes redirect."
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(fixed) Duplicate ClipboardText import in Layout.js has been removed by testing agent — main agent should be aware and not re-introduce.",
+    "Consider adding a data-testid on the per-row qty input in RefillDetail/RestokDetail (e.g. refill-item-qty-{product_id}) — current inputs rely on row-text matching which is fragile for automated tests.",
+    "Refill history now shows 'corrected' status twice on refill 0e80611f (net-zero cleanup). If UI displays raw history this may confuse users; consider collapsing or labeling. Data safety: warehouse & branch stocks are exactly as before test."
+  ],
+  "critical_code_review_comments": [
+    "Layout.js phosphor imports had a duplicate identifier (ClipboardText imported twice) which silently ships if not caught by CI — recommend adding an ESLint rule no-duplicate-imports / no-redeclare-import to prevent recurrence.",
+    "StockOpname.js /direct-sales UI blob & Layout.js are still monolithic but small; no action needed.",
+    "_apply_correction in server.py is idempotent-safe via old-new delta, allowing repeated corrections — good design.",
+    "DirectSalePage discount is client-clamped by Math.max(0, subtotal-discount) but server should also clamp negative totals — status quo appears OK per backend curl notes but worth spot-checking."
+  ],
+  "updated_files": ["/app/frontend/src/components/Layout.js"],
+  "success_rate": {"backend": "N/A (frontend-only requested; sanity-only curls all pass)", "frontend": "100% on reachable scenarios after Layout.js fix"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Admin Gudang gudang@gagahjaya.com/gudang123, Staff Cabang 1 cabang1@gagahjaya.com/cabang123 — all valid.",
+  "seed_data_creation": "Created 1 direct-sale (qty=2 x Rp10.000, discount Rp3.000) as Owner then DELETED. Applied 2 no-op corrections (2→1→2) on refill 0e80611f-ce0d-47b9-a91c-b891858e5948 — net qty change ZERO but two 'corrected' rows now appear in that refill's history (product: Ballveer Black Series 20 = 110fac88-9065-44bb-9a12-2650fdc0bbca; branch: Cabang 1). Warehouse stock ended -2 (unchanged). No /api/admin/reset-data called.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Layout.js phosphor imports are OK now (single ClipboardText). Real dataset still has negative warehouse stock on many products (Alaska -5, Ballveer -2, etc.) — that is PRE-EXISTING data drift, not from this batch. Refill 0e80611f now shows 2 extra 'corrected' history entries (from this test) but items received_qty/shipped_qty are all unchanged from original. Use test IDs: nav-opname, opname-search, opname-price-filter, opname-qty-{pid}, save-opname-btn, direct-sale-discount, direct-sale-total, refill-correct-btn, refill-save-correct-btn. RefillDetail/RestokDetail row qty inputs lack per-row testids — use JS querySelector by row .font-medium text.",
+  "rca of the issue": "Layout.js was importing ClipboardText twice from @phosphor-icons/react (lines 5 & 7), triggering a SyntaxError at build time — 'Identifier ClipboardText has already been declared'. This was almost certainly introduced when the new 'Penyesuaian Stok' nav entry was added and the icon was appended without noticing an existing import. Removed the duplicate on line 7; webpack recompiled successfully; all subsequent UI tests pass."
+}
