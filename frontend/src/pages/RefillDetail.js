@@ -63,7 +63,7 @@ export default function RefillDetail() {
 
       <div className="bg-white border border-border rounded-md mb-6 overflow-hidden">
         <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Produk</span><span className="w-24 text-right">{(adminCanShip || staffCanReceive) ? (adminCanShip ? "Qty Kirim" : "Qty Diterima") : (showReceived ? "Diterima" : "Diminta")}</span></div>
-        {r.items.map((it) => (
+        {[...r.items].sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((it) => (
           <div key={it.product_id} className="flex items-center gap-2 px-4 py-2.5 border-t border-border">
             <div className="flex-1 min-w-0">
               <div className="font-medium leading-tight break-words">{it.name}</div>

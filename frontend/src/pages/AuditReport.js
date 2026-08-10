@@ -1,0 +1,131 @@
+import { useEffect, useState } from "react";
+import api, { apiErr } from "@/lib/api";
+import { PageHeader, rp } from "@/components/ui-kit";
+import { MagnifyingGlass, PencilSimple, CaretDown, Scales } from "@phosphor-icons/react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+export default function AuditReport() {
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [rows, setRows] = useState([]);
+  const [expanded, setExpanded] = useState({});
+  const [editDoc, setEditDoc] = useState(null);
+  const [editVals, setEditVals] = useState({});
+  const [money, setMoney] = useState({ cash: 0, qris: 0, discount: 0, operational: 0 });
+  const [saving, setSaving] = useState(false);
+
+  const load = () => api.get("/closings", { params: { date } }).then((r) => setRows(r.data));
+  useEffect(() => { load(); }, [date]);
+
+  const sortedItems = (its) => [...its].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
+  const openEdit = (c) => {
+    setEditDoc(c);
+    const v = {}; c.items.forEach((it) => (v[it.product_id] = it.closing));
+    setEditVals(v);
+    setMoney({ cash: c.total_cash || 0, qris: c.total_qris || 0, discount: c.discount || 0, operational: c.operational_cost || 0 });
+  };
+  const saveEdit = async () => {
+    setSaving(true);
+    try {
+      const items = editDoc.items.map((it) => ({ product_id: it.product_id, closing_qty: Number(editVals[it.product_id] || 0) }));
+      await api.put(`/closings/${editDoc.id}`, { items, total_cash: Number(money.cash) || 0, total_qris: Number(money.qris) || 0, discount: Number(money.discount) || 0, operational_cost: Number(money.operational) || 0 });
+      toast.success("Closing dikoreksi & dihitung ulang");
+      setEditDoc(null); load();
+    } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
+  };
+
+  const editPreview = editDoc ? (() => {
+    let sold = 0, omzet = 0;
+    editDoc.items.forEach((it) => { const s = it.opening + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
+    const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + (Number(money.discount) || 0) + (Number(money.operational) || 0);
+    return { sold, omzet, profit: omzet - (Number(money.discount) || 0) - (Number(money.operational) || 0), selisih: moneyIn - omzet };
+  })() : null;
+
+  return (
+    <div>
+      <PageHeader title="Laporan Audit Closing" subtitle="Cek detail qty, selisih uang harian per cabang & daftar barang terjual. Koreksi stok/omzet bila ada salah input." action={
+        <input data-testid="audit-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+      } />
+
+      {rows.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Belum ada closing pada tanggal ini.</div>}
+
+      <div className="space-y-4">
+        {rows.map((c) => {
+          const soldItems = sortedItems(c.items).filter((it) => (it.sold || 0) !== 0);
+          return (
+            <div key={c.id} className="bg-white border border-border rounded-md" data-testid={`audit-closing-${c.id}`}>
+              <div className="p-4 flex items-start gap-3 flex-wrap">
+                <div className="flex-1 min-w-0">
+                  <div className="font-semibold text-lg">{c.branch_name}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{c.items.length} SKU • oleh {c.created_by}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm">
+                    <span>Terjual <b>{c.total_sold}</b></span>
+                    <span>Omzet <b>{rp(c.total_omzet)}</b></span>
+                    <span>Cash <b>{rp(c.total_cash || 0)}</b></span>
+                    <span>QRIS <b>{rp(c.total_qris || 0)}</b></span>
+                    <span>Profit <b className="text-green-700">{rp(c.profit)}</b></span>
+                    <span className="flex items-center gap-1"><Scales size={14} /> Selisih <b className={(c.selisih || 0) === 0 ? "" : "text-amber-600"}>{rp(c.selisih)}</b></span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button data-testid={`toggle-audit-${c.id}`} onClick={() => setExpanded({ ...expanded, [c.id]: !expanded[c.id] })} className="h-9 px-3 rounded-md border border-border text-sm font-semibold flex items-center gap-1 hover:bg-slate-50 transition-colors">Barang Terjual <CaretDown size={14} className={expanded[c.id] ? "rotate-180 transition-transform" : "transition-transform"} /></button>
+                  <button data-testid={`audit-edit-${c.id}`} onClick={() => openEdit(c)} className="h-9 px-3 rounded-md border border-border text-primary font-semibold flex items-center gap-2 hover:bg-red-50 transition-colors"><PencilSimple size={16} weight="bold" /> Koreksi</button>
+                </div>
+              </div>
+              {expanded[c.id] && (
+                <div className="border-t border-border">
+                  <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Barang (Awal · Refill · Sisa)</span><span className="w-16 text-right">Terjual</span><span className="w-24 text-right">Omzet</span></div>
+                  {soldItems.length === 0 && <div className="px-4 py-4 text-sm text-muted-foreground">Tidak ada barang terjual.</div>}
+                  {soldItems.map((it) => (
+                    <div key={it.product_id} className="flex items-center gap-2 px-4 py-2 border-t border-border text-sm">
+                      <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.refilled} · {it.closing}</div></div>
+                      <div className={`w-16 text-right tabular-nums font-bold ${it.sold < 0 ? "text-red-600" : "text-green-700"}`}>{it.sold}</div>
+                      <div className="w-24 text-right tabular-nums">{rp(it.omzet)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <Dialog open={!!editDoc} onOpenChange={(o) => !o && setEditDoc(null)}>
+        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)]">
+          <DialogHeader><DialogTitle>Koreksi Stok / Omzet — {editDoc?.branch_name} ({editDoc?.date})</DialogTitle></DialogHeader>
+          {editDoc && (
+            <>
+              <div className="max-h-72 overflow-y-auto border border-border rounded-md">
+                <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Awal · Refill)</span><span className="w-20 text-right">Sisa Fisik</span><span className="w-14 text-right">Terjual</span></div>
+                {sortedItems(editDoc.items).map((it) => {
+                  const s = it.opening + it.refilled - Number(editVals[it.product_id] || 0);
+                  return (
+                    <div key={it.product_id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
+                      <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.refilled}</div></div>
+                      <input data-testid={`audit-qty-${it.product_id}`} type="number" min="0" value={editVals[it.product_id] ?? ""} onChange={(e) => setEditVals({ ...editVals, [it.product_id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                      <div className={`w-14 text-right tabular-nums font-semibold ${s > 0 ? "text-green-700" : s < 0 ? "text-red-600" : ""}`}>{s}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div><label className="text-xs font-medium">Total Cash</label><input data-testid="audit-cash" type="number" value={money.cash} onChange={(e) => setMoney({ ...money, cash: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Total QRIS</label><input data-testid="audit-qris" type="number" value={money.qris} onChange={(e) => setMoney({ ...money, qris: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Diskon</label><input type="number" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Operasional</label><input type="number" value={money.operational} onChange={(e) => setMoney({ ...money, operational: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              </div>
+              <div className="grid grid-cols-4 gap-2 text-center bg-slate-50 rounded-md p-3 text-sm">
+                <div><div className="text-xs text-muted-foreground">Terjual</div><b>{editPreview.sold}</b></div>
+                <div><div className="text-xs text-muted-foreground">Omzet</div><b>{rp(editPreview.omzet)}</b></div>
+                <div><div className="text-xs text-muted-foreground">Profit</div><b className="text-green-700">{rp(editPreview.profit)}</b></div>
+                <div><div className="text-xs text-muted-foreground">Selisih</div><b className={editPreview.selisih === 0 ? "" : "text-amber-600"}>{rp(editPreview.selisih)}</b></div>
+              </div>
+            </>
+          )}
+          <DialogFooter><button data-testid="save-audit-btn" onClick={saveEdit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan & Hitung Ulang"}</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

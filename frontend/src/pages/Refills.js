@@ -16,8 +16,7 @@ export default function Refills() {
   const [note, setNote] = useState("");
   const [qty, setQty] = useState({});
   const [search, setSearch] = useState("");
-  const [pmin, setPmin] = useState("");
-  const [pmax, setPmax] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
   const [filter, setFilter] = useState("");
 
   const load = () => api.get("/refills", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
@@ -36,8 +35,7 @@ export default function Refills() {
 
   const filteredProducts = products
     .filter((p) => p.name.toLowerCase().includes(search.toLowerCase())
-      && (pmin === "" || (p.price || 0) >= Number(pmin))
-      && (pmax === "" || (p.price || 0) <= Number(pmax)))
+      && (priceFilter === "" || (p.price || 0) === Number(priceFilter)))
     .sort((a, b) => a.name.localeCompare(b.name));
   const filters = [["", "Semua"], ["pending", "Menunggu"], ["shipped", "Serah Terima"], ["disputed", "Perlu Adjust"], ["completed", "Selesai"]];
 
@@ -74,10 +72,10 @@ export default function Refills() {
           <DialogHeader><DialogTitle>Ajukan Refill</DialogTitle></DialogHeader>
           <div><label className="text-sm font-medium">Catatan (opsional)</label><input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk..." className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-          <div className="flex gap-2">
-            <input data-testid="refill-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="flex-1 min-w-0 h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-            <input data-testid="refill-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="flex-1 min-w-0 h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-          </div>
+          <select data-testid="refill-price-filter" value={priceFilter} onChange={(e) => setPriceFilter(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+            <option value="">Semua Harga</option>
+            {[...new Set(products.map((p) => p.price || 0))].sort((a, b) => a - b).map((pr) => <option key={pr} value={pr}>{rp(pr)}</option>)}
+          </select>
           <div className="max-h-72 overflow-y-auto border border-border rounded-md">
             <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-20 text-right">Qty Minta</span></div>
             {filteredProducts.map((p) => (

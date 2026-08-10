@@ -9,8 +9,7 @@ export default function Closing() {
   const [stock, setStock] = useState({});
   const [closing, setClosing] = useState({});
   const [q, setQ] = useState("");
-  const [pmin, setPmin] = useState("");
-  const [pmax, setPmax] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
   const [operational, setOperational] = useState("");
   const [cash, setCash] = useState("");
   const [qris, setQris] = useState("");
@@ -36,8 +35,7 @@ export default function Closing() {
 
   const rows = products
     .filter((p) => p.name.toLowerCase().includes(q.toLowerCase())
-      && (pmin === "" || (p.price || 0) >= Number(pmin))
-      && (pmax === "" || (p.price || 0) <= Number(pmax)))
+      && (priceFilter === "" || (p.price || 0) === Number(priceFilter)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const totals = Object.entries(closing).reduce((acc, [id, v]) => {
@@ -77,8 +75,10 @@ export default function Closing() {
               <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input data-testid="closing-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari produk..." className="w-full h-10 pl-10 pr-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             </div>
-            <input data-testid="closing-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-            <input data-testid="closing-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+            <select data-testid="closing-price-filter" value={priceFilter} onChange={(e) => setPriceFilter(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+              <option value="">Semua Harga</option>
+              {[...new Set(products.map((p) => p.price || 0))].sort((a, b) => a - b).map((pr) => <option key={pr} value={pr}>{rp(pr)}</option>)}
+            </select>
           </div>
 
           <div className="bg-white border border-border rounded-md max-h-[55vh] overflow-y-auto">

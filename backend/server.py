@@ -766,6 +766,59 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
     await db.closings.update_one({"id": cid}, {"$set": upd})
     return await db.closings.find_one({"id": cid}, {"_id": 0})
 
+# ---------------- Penjualan Langsung Gudang (Direct Sale) ----------------
+class DirectSaleItem(BaseModel):
+    product_id: str
+    qty: int
+    price: Optional[float] = None
+
+class DirectSaleBody(BaseModel):
+    date: Optional[str] = None
+    note: Optional[str] = ""
+    items: List[DirectSaleItem]
+
+@api.post("/direct-sales")
+async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    prods = await product_map()
+    items = []
+    total = 0.0
+    for i in body.items:
+        if i.qty and i.qty > 0:
+            p = prods.get(i.product_id, {})
+            price = i.price if i.price is not None else p.get("price", 0)
+            sub = price * i.qty
+            items.append({"product_id": i.product_id, "name": p.get("name", "?"), "qty": i.qty, "price": price, "subtotal": sub})
+            await adjust_warehouse(i.product_id, -i.qty)
+            total += sub
+    if not items:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
+    items.sort(key=lambda x: (x["name"] or "").lower())
+    doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "note": body.note or "",
+           "items": items, "total": total, "created_by": user["name"], "created_at": now_iso()}
+    await db.direct_sales.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/direct-sales")
+async def list_direct_sales(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    q = {}
+    if month:
+        q["date"] = {"$regex": f"^{month}"}
+    return await db.direct_sales.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+
+@api.delete("/direct-sales/{sid}")
+async def delete_direct_sale(sid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    s = await db.direct_sales.find_one({"id": sid})
+    if s:
+        for it in s.get("items", []):
+            await adjust_warehouse(it["product_id"], it.get("qty", 0))
+        await db.direct_sales.delete_one({"id": sid})
+    return {"ok": True}
+
+
 @api.post("/products/import")
 async def import_products(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     require_warehouse(user)
@@ -1026,6 +1079,10 @@ async def finance_ledger():
             entries.append({"date": pay.get("date"), "type": "out", "category": "Pembelian Supplier",
                             "description": f"{p.get('supplier', 'Supplier')}{tag} — {p.get('description', '')}".strip(" —"),
                             "amount": pay.get("amount", 0), "ref": p.get("id")})
+    async for s in db.direct_sales.find({}):
+        if s.get("total"):
+            entries.append({"date": s.get("date"), "type": "in", "category": "Penjualan Langsung",
+                            "description": s.get("note") or f"{len(s.get('items', []))} barang", "amount": s.get("total", 0), "ref": s.get("id")})
     return entries
 
 @api.get("/finance/summary")
@@ -1182,7 +1239,7 @@ async def delete_purchase(pid: str, user: dict = Depends(get_current_user)):
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):
     require_owner(user)
-    for coll in ("closings", "refills", "restocks", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in"):
+    for coll in ("closings", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in"):
         await db[coll].delete_many({})
     await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": 0.0}}, upsert=True)
     return {"ok": True}

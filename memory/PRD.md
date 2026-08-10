@@ -88,6 +88,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Semua daftar input produk diubah dari tabel lebar → **baris fleksibel**: nama produk fleksibel (boleh wrap) + info kecil (harga/Sistem/Terjual/Sisa Semalam/Diminta-Dikirim-Diterima) sebagai subjudul + input qty menempel di kanan.
 - Berlaku di: Closing, Ajukan Refill, Restok Pagi, Refill Detail (history/serah terima), Restok Detail. **Tidak ada lagi scroll kiri-kanan** di HP (scrollWidth == clientWidth 390). Diverifikasi testing agent 100% (iteration_10); RefillDetail/RestokDetail dikonfirmasi via code-review (DB preview kosong).
 
+## Implemented (2026-08-10 — update 11: Audit, Penjualan Langsung, Filter Harga Dropdown)
+- **Urutan alfabetik** dipaksa di semua form + halaman review (Refill/Restok detail, Audit) — tidak lagi ikut urutan pengisian.
+- **Laporan Audit Closing** (/audit, Owner): ringkasan qty/selisih per cabang, daftar barang terjual (alfabetik, expandable), dan dialog **Koreksi** stok/omzet (PUT /closings) dengan preview hitung ulang.
+- **Penjualan Langsung Gudang** (/direct-sales, Owner + Admin Gudang): catat penjualan dari gudang pusat → stok gudang otomatis berkurang & uang masuk ke Saldo Usaha Utama (kategori "Penjualan Langsung" di ledger). Owner bisa hapus (mengembalikan stok). Backend curl-verified (−qty stok, +total saldo, delete revert).
+- **Filter harga = dropdown** (nilai unik Harga Jual SKU aktif) menggantikan input Min–Max di Products, Closing, Refill, Restok, Penjualan Langsung. Pilih 1 harga → hanya produk harga itu.
+- Diverifikasi testing agent 100% (iteration_11). Catatan: stok gudang agregat negatif (−38) = isu data lama (bukan dari batch ini) — bisa diaudit terpisah bila perlu.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

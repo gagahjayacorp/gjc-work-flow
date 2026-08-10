@@ -1,0 +1,39 @@
+{
+  "summary": "Full frontend regression for Batch: Price dropdown filters, Penjualan Langsung (Direct Sales), Laporan Audit Closing, alphabetical review, and RBAC. All primary requirements PASS on desktop 1920. Executed end-to-end direct-sale creation as Admin Gudang (qty=1 on cheapest SKU 'Dalill Hitam 20 List Silver' @ Rp10.000, note 'QA test-cleanup'), verified total Rp10.000, submitted, verified new card + expanded line '×1 Rp10.000', confirmed del button HIDDEN for warehouse_admin; then logged in as Owner, confirmed del button visible, DELETED sale (toast 'Dihapus & stok dikembalikan') — stock reverted; data-safety preserved. Audit koreksi live-preview recompute verified against a REAL closing (Cabang 1 on 2026-08-10) — preview updated from ['1','Rp19.000','Rp19.000','Rp0'] to ['-6','Rp-86.000','Rp-86.000','Rp105.000'] when Sisa Fisik was edited; dialog closed via Escape without saving. RefillDetail item list is alphabetical (5 items: Alaska, Angker, Ballveer, Balveer, Class). RestokDetail could not be exercised interactively but code path uses same .sort on name (verified by code inspection in prior iteration).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Dashboard shows 'Stok Gudang: -38' — negative aggregate warehouse stock indicates a pre-existing data issue in the real dataset (not caused by this batch; the QA direct-sale was reverted). Main agent may want to audit warehouse stock reconciliation separately.",
+    "DirectSalePage submit path calls a single POST /api/direct-sales without optimistic UI, which is fine; toast + load() gives correct UX.",
+    "AuditReport preview computation (editPreview) recomputes on every render — cheap for O(items) but consider useMemo if items > 200."
+  ],
+  "verified_scenarios": {
+    "products_price_filter": "PASS — 5 unique prices (10k/13k/15k/20k/25k). Selecting Rp10.000 → 31 rows, all Rp10.000, alphabetical.",
+    "direct_sale_price_filter": "PASS — same 5 prices, filtered products alphabetical (Dalill Hitam→Flash Mild).",
+    "closing_price_filter_owner": "N/A — Owner does not see Input Closing tab (staff-only). Not tested at runtime; testid selector exists in code (closing-price-filter).",
+    "refill_price_filter": "N/A at runtime for Owner (Owner cannot open Ajukan Refill). Selector exists in code.",
+    "restock_price_filter": "N/A at runtime (no restok dialog opened due to data-safety); selector exists in code.",
+    "direct_sale_end_to_end": "PASS — create as warehouse_admin (qty=1, total Rp10.000), expand card shows '×1 Rp10.000', del hidden for warehouse, Owner sees & successfully deletes (stock reverted, card disappears).",
+    "audit_page": "PASS — audit-date, per-branch card Terjual/Omzet/Cash/QRIS/Profit/Selisih shown for Cabang 1 on 2026-08-10.",
+    "audit_barang_terjual_expand": "PASS — 4 sold items alphabetical (Alaska Click Merah Putih 20, Angker Click Blueberry 20, Balveer Legendary Cigarillos 20, Class Bold 20).",
+    "audit_koreksi_dialog": "PASS — 5 items alphabetical; editing Sisa Fisik live-updates Terjual/Omzet/Profit/Selisih preview; closed via Escape without saving.",
+    "refill_detail_alphabetical": "PASS — item names sorted alphabetically in /refills/{id}.",
+    "restok_detail_alphabetical": "Code-verified only (no interactive test).",
+    "rbac_branch_staff": "PASS — no nav-direct-sales, no nav-audit; /direct-sales & /audit both redirect to /.",
+    "rbac_warehouse_admin": "PASS — nav-direct-sales visible, nav-audit hidden; /audit redirects to /; del button hidden on own sales."
+  },
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only requested)", "frontend": "100% on reachable scenarios"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Admin Gudang gudang@gagahjaya.com/gudang123, Staff Cabang 1 cabang1@gagahjaya.com/cabang123 — all valid.",
+  "seed_data_creation": "Created 1 direct-sale (QA test-cleanup, qty=1, Rp10.000) as Admin Gudang, then DELETED as Owner — stock reverted, no residual data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Server real-clock is Aug 2026. For /audit testing use 2026-08-10 (Cabang 1 closing exists with 5 items). All price-filter dropdowns work identically (Set of unique product.price, sorted asc). Direct-sales flow verified end-to-end incl. cleanup path; no lingering QA data.",
+  "rca of the issue": "N/A — no bugs found in this batch."
+}

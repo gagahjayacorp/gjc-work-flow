@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import api, { apiErr } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
+import { PageHeader, rp } from "@/components/ui-kit";
+import { Plus, Trash, ShoppingBag, CaretDown } from "@phosphor-icons/react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
+
+export default function DirectSalePage() {
+  const { isOwner } = useAuth();
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [list, setList] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [qty, setQty] = useState({});
+  const [search, setSearch] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
+  const [expanded, setExpanded] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const load = () => api.get("/direct-sales", { params: { month } }).then((r) => setList(r.data));
+  useEffect(() => { load(); }, [month]);
+  useEffect(() => { api.get("/products").then((r) => setProducts(r.data)); }, []);
+
+  const openNew = () => { setQty({}); setNote(""); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
+  const total = Object.entries(qty).reduce((a, [id, v]) => {
+    const p = products.find((x) => x.id === id);
+    return a + (Number(v) || 0) * (p?.price || 0);
+  }, 0);
+
+  const submit = async () => {
+    const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, qty: Number(v) }));
+    if (items.length === 0) return toast.error("Isi minimal 1 barang dengan qty");
+    setSaving(true);
+    try {
+      await api.post("/direct-sales", { date, note, items });
+      toast.success("Penjualan dicatat, stok gudang berkurang & saldo bertambah");
+      setOpen(false); load();
+    } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
+  };
+
+  const del = async (s) => {
+    if (!window.confirm("Hapus penjualan ini? Stok gudang akan dikembalikan.")) return;
+    try { await api.delete(`/direct-sales/${s.id}`); toast.success("Dihapus & stok dikembalikan"); load(); }
+    catch (e) { toast.error(apiErr(e)); }
+  };
+
+  const rows = products
+    .filter((p) => p.name.toLowerCase().includes(search.toLowerCase()) && (priceFilter === "" || (p.price || 0) === Number(priceFilter)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const monthTotal = list.reduce((a, b) => a + (b.total || 0), 0);
+
+  return (
+    <div>
+      <PageHeader title="Penjualan Langsung Gudang" subtitle="Catat penjualan barang langsung dari gudang pusat. Stok gudang otomatis berkurang & uang masuk ke Saldo Usaha Utama." action={
+        <button data-testid="new-direct-sale-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Penjualan Baru</button>
+      } />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <input data-testid="direct-sale-month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+        <div className="bg-white border border-border rounded-md px-4 py-2 text-sm">Total bulan ini: <b className="tabular-nums text-green-700">{rp(monthTotal)}</b></div>
+      </div>
+
+      <div className="space-y-3">
+        {list.map((s) => (
+          <div key={s.id} className="bg-white border border-border rounded-md" data-testid={`direct-sale-${s.id}`}>
+            <div className="p-4 flex items-center gap-3 flex-wrap">
+              <span className="h-10 w-10 rounded-md bg-green-50 text-green-700 flex items-center justify-center shrink-0"><ShoppingBag size={20} weight="bold" /></span>
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold">{rp(s.total)} <span className="text-xs text-muted-foreground font-normal">• {s.items.length} barang • {s.date} • oleh {s.created_by}{s.note ? ` • "${s.note}"` : ""}</span></div>
+              </div>
+              <button onClick={() => setExpanded({ ...expanded, [s.id]: !expanded[s.id] })} className="text-sm text-primary font-semibold flex items-center gap-1" data-testid={`toggle-direct-sale-${s.id}`}>Detail <CaretDown size={14} className={expanded[s.id] ? "rotate-180 transition-transform" : "transition-transform"} /></button>
+              {isOwner && <button data-testid={`del-direct-sale-${s.id}`} onClick={() => del(s)} className="text-red-600 hover:bg-red-50 rounded p-1.5"><Trash size={16} /></button>}
+            </div>
+            {expanded[s.id] && (
+              <div className="border-t border-border">
+                {s.items.map((it) => (
+                  <div key={it.product_id} className="flex items-center gap-2 px-4 py-2 border-t border-border first:border-t-0 text-sm">
+                    <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}</div><div className="text-xs text-muted-foreground">{rp(it.price)} / pcs</div></div>
+                    <div className="w-16 text-right tabular-nums">×{it.qty}</div>
+                    <div className="w-24 text-right tabular-nums font-semibold text-green-700">{rp(it.subtotal)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {list.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Belum ada penjualan langsung bulan ini.</div>}
+      </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)]">
+          <DialogHeader><DialogTitle>Penjualan Langsung Baru</DialogTitle></DialogHeader>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div><label className="text-sm font-medium">Tanggal</label><input data-testid="direct-sale-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Catatan (opsional)</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="cth: Jual ke reseller" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input data-testid="direct-sale-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk..." className="flex-1 min-w-[140px] h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+            <select data-testid="direct-sale-price-filter" value={priceFilter} onChange={(e) => setPriceFilter(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+              <option value="">Semua Harga</option>
+              {[...new Set(products.map((p) => p.price || 0))].sort((a, b) => a - b).map((pr) => <option key={pr} value={pr}>{rp(pr)}</option>)}
+            </select>
+          </div>
+          <div className="max-h-72 overflow-y-auto border border-border rounded-md">
+            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-20 text-right">Qty Jual</span></div>
+            {rows.map((p) => (
+              <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
+                <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}</div></div>
+                <input data-testid={`direct-sale-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              </div>
+            ))}
+          </div>
+          <div className="bg-slate-50 rounded-md px-3 py-2 text-sm text-right" data-testid="direct-sale-total">Total: <b className="text-green-700">{rp(total)}</b></div>
+          <DialogFooter><button data-testid="submit-direct-sale-btn" onClick={submit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan Penjualan"}</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -19,8 +19,7 @@ export default function RestokPage() {
   const [qty, setQty] = useState({});
   const [note, setNote] = useState("");
   const [search, setSearch] = useState("");
-  const [pmin, setPmin] = useState("");
-  const [pmax, setPmax] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -28,7 +27,7 @@ export default function RestokPage() {
   useEffect(() => { load(); }, [filter]);
   useEffect(() => { if (isWarehouse) api.get("/branches").then((r) => setBranches(r.data)); }, [isWarehouse]);
 
-  const openNew = () => { setBranchId(""); setPrefill(null); setQty({}); setNote(""); setSearch(""); setPmin(""); setPmax(""); setOnlyFilled(false); setOpen(true); };
+  const openNew = () => { setBranchId(""); setPrefill(null); setQty({}); setNote(""); setSearch(""); setPriceFilter(""); setOnlyFilled(false); setOpen(true); };
 
   const pickBranch = async (bid) => {
     setBranchId(bid); setPrefill(null); setQty({});
@@ -52,8 +51,7 @@ export default function RestokPage() {
   const filters = [["", "Semua"], ["shipped", "Serah Terima"], ["disputed", "Perlu Adjust"], ["completed", "Selesai"]];
   const rows = (prefill?.products || [])
     .filter((p) => p.name.toLowerCase().includes(search.toLowerCase())
-      && (pmin === "" || (p.price || 0) >= Number(pmin))
-      && (pmax === "" || (p.price || 0) <= Number(pmax))
+      && (priceFilter === "" || (p.price || 0) === Number(priceFilter))
       && (!onlyFilled || Number(qty[p.product_id] || 0) > 0));
 
   return (
@@ -98,8 +96,10 @@ export default function RestokPage() {
             <>
               <div className="flex flex-wrap gap-2 items-center">
                 <input data-testid="restock-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk..." className="flex-1 min-w-[140px] h-9 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-                <input data-testid="restock-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga min" className="w-28 h-9 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-                <input data-testid="restock-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga max" className="w-28 h-9 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                <select data-testid="restock-price-filter" value={priceFilter} onChange={(e) => setPriceFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+                  <option value="">Semua Harga</option>
+                  {[...new Set((prefill?.products || []).map((p) => p.price || 0))].sort((a, b) => a - b).map((pr) => <option key={pr} value={pr}>{rp(pr)}</option>)}
+                </select>
                 <label className="flex items-center gap-1.5 text-sm cursor-pointer whitespace-nowrap"><input data-testid="restock-only-filled" type="checkbox" checked={onlyFilled} onChange={(e) => setOnlyFilled(e.target.checked)} /> Hanya yang diisi</label>
               </div>
               <p className="text-xs text-muted-foreground">Sisa stok semalam diambil dari closing terakhir cabang{prefill.last_closing_date ? ` (${prefill.last_closing_date})` : " (belum ada closing)"}.</p>

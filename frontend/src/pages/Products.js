@@ -12,8 +12,7 @@ export default function Products() {
   const { isOwner } = useAuth();
   const [items, setItems] = useState([]);
   const [q, setQ] = useState("");
-  const [pmin, setPmin] = useState("");
-  const [pmax, setPmax] = useState("");
+  const [priceFilter, setPriceFilter] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(empty);
   const [editId, setEditId] = useState(null);
@@ -73,8 +72,7 @@ export default function Products() {
 
   const filtered = items
     .filter((p) => p.name.toLowerCase().includes(q.toLowerCase())
-      && (pmin === "" || (p.price || 0) >= Number(pmin))
-      && (pmax === "" || (p.price || 0) <= Number(pmax)))
+      && (priceFilter === "" || (p.price || 0) === Number(priceFilter)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -91,8 +89,10 @@ export default function Products() {
           <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input data-testid="product-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari produk..." className="w-full h-10 pl-10 pr-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
         </div>
-        <input data-testid="product-price-min" type="number" min="0" value={pmin} onChange={(e) => setPmin(e.target.value)} placeholder="Harga jual min" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-        <input data-testid="product-price-max" type="number" min="0" value={pmax} onChange={(e) => setPmax(e.target.value)} placeholder="Harga jual max" className="h-10 px-3 w-36 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+        <select data-testid="product-price-filter" value={priceFilter} onChange={(e) => setPriceFilter(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+          <option value="">Semua Harga</option>
+          {[...new Set(items.map((p) => p.price || 0))].sort((a, b) => a - b).map((pr) => <option key={pr} value={pr}>{rp(pr)}</option>)}
+        </select>
       </div>
 
       <div className="bg-white border border-border rounded-md overflow-x-auto">

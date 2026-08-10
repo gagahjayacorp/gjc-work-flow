@@ -43,7 +43,7 @@ export default function RestokDetail() {
   const adminCanShip = isWarehouse && r.status === "disputed";
   const staffCanReceive = !isWarehouse && r.status === "shipped";
   const showReceived = ["disputed", "completed"].includes(r.status);
-  const items = r.items.filter((it) => !onlyQty || (it.shipped_qty || 0) > 0 || (it.received_qty || 0) > 0);
+  const items = r.items.filter((it) => !onlyQty || (it.shipped_qty || 0) > 0 || (it.received_qty || 0) > 0).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 
   return (
     <div className="max-w-4xl">
