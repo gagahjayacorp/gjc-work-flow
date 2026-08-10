@@ -1,4 +1,4 @@
-export const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+export const rp = (n) => "Rp" + Math.round(Number(n) || 0).toLocaleString("id-ID", { maximumFractionDigits: 0 });
 
 export function PageHeader({ title, subtitle, action }) {
   return (
