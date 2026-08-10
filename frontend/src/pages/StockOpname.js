@@ -6,7 +6,8 @@ import { toast } from "sonner";
 export default function StockOpname() {
   const [products, setProducts] = useState([]);
   const [stock, setStock] = useState({});
-  const [vals, setVals] = useState({});
+  const [slopVals, setSlopVals] = useState({});
+  const [bksVals, setBksVals] = useState({});
   const [q, setQ] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
   const [saving, setSaving] = useState(false);
@@ -16,7 +17,7 @@ export default function StockOpname() {
     const [p, w, l] = await Promise.all([api.get("/products"), api.get("/warehouse/stock"), api.get("/warehouse/opname/logs")]);
     setProducts(p.data);
     const m = {}; w.data.forEach((x) => (m[x.product_id] = x.qty));
-    setStock(m); setVals({}); setLogs(l.data);
+    setStock(m); setSlopVals({}); setBksVals({}); setLogs(l.data);
   };
   useEffect(() => { load(); }, []);
 
@@ -24,8 +25,11 @@ export default function StockOpname() {
     .filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) && (priceFilter === "" || (p.price || 0) === Number(priceFilter)))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const isTouched = (id) => (slopVals[id] !== "" && slopVals[id] != null) || (bksVals[id] !== "" && bksVals[id] != null);
+  const computeQty = (id) => (Number(slopVals[id]) || 0) * 10 + (Number(bksVals[id]) || 0);
+
   const save = async () => {
-    const items = Object.entries(vals).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, qty: Number(v) }));
+    const items = rows.filter((p) => isTouched(p.id)).map((p) => ({ product_id: p.id, qty: computeQty(p.id) }));
     if (items.length === 0) return toast.error("Belum ada perubahan qty");
     setSaving(true);
     try { await api.post("/warehouse/opname", { items }); toast.success(`Stok gudang disesuaikan (${items.length} SKU)`); load(); }
@@ -34,7 +38,7 @@ export default function StockOpname() {
 
   return (
     <div>
-      <PageHeader title="Penyesuaian Stok Gudang" subtitle="Stock opname: setel ulang qty stok gudang pusat bila ada selisih fisik (mis. angka minus)." action={
+      <PageHeader title="Penyesuaian Stok Gudang" subtitle="Stock opname: isi jumlah fisik dalam Slop + Bks. Total = (Qty Slop × 10) + Qty Bks." action={
         <button data-testid="save-opname-btn" onClick={save} disabled={saving} className="h-10 px-4 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan Penyesuaian"}</button>
       } />
       <div className="flex flex-wrap gap-2 mb-4">
@@ -45,16 +49,19 @@ export default function StockOpname() {
         </select>
       </div>
       <div className="bg-white border border-border rounded-md max-h-[65vh] overflow-y-auto">
-        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-16 text-right">Sistem</span><span className="w-24 text-right">Qty Fisik</span></div>
+        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-14 text-right">Sistem</span><span className="w-20 text-right">Qty Slop</span><span className="w-20 text-right">Qty Bks</span><span className="w-16 text-right">Total</span></div>
         {rows.map((p) => {
           const cur = stock[p.id] ?? 0;
-          const v = vals[p.id];
-          const changed = v !== "" && v != null && Number(v) !== cur;
+          const touched = isTouched(p.id);
+          const total = computeQty(p.id);
+          const changed = touched && total !== cur;
           return (
             <div key={p.id} className={`flex items-center gap-2 px-3 py-2 border-t border-border ${changed ? "bg-amber-50" : ""}`}>
               <div className="flex-1 min-w-0"><div className="font-medium break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}</div></div>
-              <div className={`w-16 text-right tabular-nums ${cur < 0 ? "text-red-600 font-bold" : "text-muted-foreground"}`}>{cur}</div>
-              <input data-testid={`opname-qty-${p.id}`} type="number" value={v ?? ""} placeholder={String(cur)} onChange={(e) => setVals({ ...vals, [p.id]: e.target.value })} className="w-24 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              <div className={`w-14 text-right tabular-nums ${cur < 0 ? "text-red-600 font-bold" : "text-muted-foreground"}`}>{cur}</div>
+              <input data-testid={`opname-slop-${p.id}`} type="number" value={slopVals[p.id] ?? ""} placeholder="0" onChange={(e) => setSlopVals({ ...slopVals, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              <input data-testid={`opname-bks-${p.id}`} type="number" value={bksVals[p.id] ?? ""} placeholder="0" onChange={(e) => setBksVals({ ...bksVals, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              <div className={`w-16 text-right tabular-nums font-semibold ${touched ? "text-primary" : "text-muted-foreground"}`}>{touched ? total : "-"}</div>
             </div>
           );
         })}
