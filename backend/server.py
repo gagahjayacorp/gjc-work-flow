@@ -46,6 +46,8 @@ def now_iso() -> str:
 def today_str() -> str:
     return date.today().isoformat()
 
+SLOP_PER = 10  # 1 slop supplier = 10 bks
+
 app = FastAPI()
 api = APIRouter(prefix="/api")
 
@@ -106,13 +108,22 @@ class ProductBody(BaseModel):
 
 class InboundItem(BaseModel):
     product_id: str
-    qty: int
+    qty: float  # jumlah slop (boleh pecahan, mis. 1.5 = 15 bks)
 
 class InboundBody(BaseModel):
     supplier: str
     date: Optional[str] = None
     note: Optional[str] = ""
     items: List[InboundItem]
+
+class InboundCorrectItem(BaseModel):
+    product_id: str
+    qty: float
+
+class InboundCorrectBody(BaseModel):
+    supplier: Optional[str] = None
+    note: Optional[str] = None
+    items: List[InboundCorrectItem]
 
 class RefillReqItem(BaseModel):
     product_id: str
@@ -422,13 +433,48 @@ async def warehouse_stock(user: dict = Depends(get_current_user)):
 @api.post("/inbounds")
 async def create_inbound(body: InboundBody, user: dict = Depends(get_current_user)):
     require_warehouse(user)
+    items = [{"product_id": i.product_id, "qty": i.qty, "pcs": round(i.qty * SLOP_PER)} for i in body.items]
     doc = {"id": str(uuid.uuid4()), "supplier": body.supplier, "date": body.date or today_str(), "note": body.note,
-           "items": [i.model_dump() for i in body.items], "created_by": user["name"], "created_at": now_iso()}
-    for it in body.items:
-        await adjust_warehouse(it.product_id, it.qty)
+           "items": items, "created_by": user["name"], "created_at": now_iso()}
+    for it in items:
+        await adjust_warehouse(it["product_id"], it["pcs"])
     await db.inbounds.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+@api.put("/inbounds/{iid}/correct")
+async def correct_inbound(iid: str, body: InboundCorrectBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    r = await db.inbounds.find_one({"id": iid})
+    if not r:
+        raise HTTPException(status_code=404, detail="Barang masuk tidak ditemukan")
+    new_map = {i.product_id: i.qty for i in body.items}
+    existing = set()
+    for it in r["items"]:
+        pid = it["product_id"]
+        existing.add(pid)
+        old_pcs = it.get("pcs", round((it.get("qty") or 0) * SLOP_PER))
+        if pid in new_map:
+            new_qty = new_map[pid]
+            new_pcs = round(new_qty * SLOP_PER)
+            delta = new_pcs - old_pcs
+            if delta != 0:
+                await adjust_warehouse(pid, delta)
+            it["qty"] = new_qty
+            it["pcs"] = new_pcs
+    new_items = [it for it in r["items"] if (it.get("pcs") or 0) != 0 or it["product_id"] not in new_map]
+    for pid, qty in new_map.items():
+        if pid not in existing and qty > 0:
+            pcs = round(qty * SLOP_PER)
+            await adjust_warehouse(pid, pcs)
+            new_items.append({"product_id": pid, "qty": qty, "pcs": pcs})
+    upd = {"items": new_items, "corrected_by": user["name"], "corrected_at": now_iso()}
+    if body.supplier is not None:
+        upd["supplier"] = body.supplier
+    if body.note is not None:
+        upd["note"] = body.note
+    await db.inbounds.update_one({"id": iid}, {"$set": upd})
+    return await db.inbounds.find_one({"id": iid}, {"_id": 0})
 
 @api.get("/inbounds")
 async def list_inbounds(user: dict = Depends(get_current_user)):
@@ -438,6 +484,8 @@ async def list_inbounds(user: dict = Depends(get_current_user)):
     for r in rows:
         for it in r["items"]:
             it["name"] = prods.get(it["product_id"], {}).get("name", "?")
+            if "pcs" not in it:
+                it["pcs"] = round((it.get("qty") or 0) * SLOP_PER)
     return rows
 
 # ---------------- Branch stock ----------------
@@ -556,9 +604,25 @@ class OpnameBody(BaseModel):
 @api.post("/warehouse/opname")
 async def warehouse_opname(body: OpnameBody, user: dict = Depends(get_current_user)):
     require_warehouse(user)
+    prods = await product_map()
+    cur = {s["product_id"]: s.get("qty", 0) for s in await db.warehouse_stock.find({}).to_list(2000)}
+    logs = []
     for i in body.items:
+        old = cur.get(i.product_id, 0)
+        if old == i.qty:
+            continue
         await db.warehouse_stock.update_one({"product_id": i.product_id}, {"$set": {"qty": i.qty}}, upsert=True)
-    return {"ok": True, "updated": len(body.items)}
+        logs.append({"product_id": i.product_id, "name": prods.get(i.product_id, {}).get("name", "?"),
+                     "old": old, "new": i.qty, "delta": i.qty - old})
+    if logs:
+        await db.opname_logs.insert_one({"id": str(uuid.uuid4()), "items": logs, "by": user["name"],
+                                         "role": user["role"], "at": now_iso(), "date": today_str()})
+    return {"ok": True, "updated": len(logs)}
+
+@api.get("/warehouse/opname/logs")
+async def list_opname_logs(user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    return await db.opname_logs.find({}, {"_id": 0}).sort("at", -1).to_list(200)
 
 class CorrectItem(BaseModel):
     product_id: str
@@ -1193,7 +1257,22 @@ async def finance_ledger_report(month: Optional[str] = None, user: dict = Depend
     entries.sort(key=lambda e: (e.get("date") or "", e["type"]), reverse=True)
     total_in = sum(e["amount"] for e in entries if e["type"] == "in")
     total_out = sum(e["amount"] for e in entries if e["type"] == "out")
-    return {"entries": entries, "total_in": total_in, "total_out": total_out, "net": total_in - total_out}
+    disc = {"bundling_15_qty": 0, "bundling_15": 0, "bundling_28_qty": 0, "bundling_28": 0, "partai": 0, "total": 0}
+    async for c in db.closings.find({}):
+        d = c.get("date") or ""
+        if month and not d.startswith(month):
+            continue
+        q15 = c.get("bundling_25", 0) or 0
+        q28 = c.get("bundling_29", 0) or 0
+        pt = c.get("diskon_partai", 0) or 0
+        disc["bundling_15_qty"] += q15
+        disc["bundling_15"] += q15 * 1000
+        disc["bundling_28_qty"] += q28
+        disc["bundling_28"] += q28 * 2000
+        disc["partai"] += pt
+    disc["total"] = disc["bundling_15"] + disc["bundling_28"] + disc["partai"]
+    return {"entries": entries, "total_in": total_in, "total_out": total_out, "net": total_in - total_out,
+            "discount_breakdown": disc}
 
 @api.post("/finance/opening-balance")
 async def set_opening_balance(body: OpeningBalanceBody, user: dict = Depends(get_current_user)):
@@ -1298,7 +1377,7 @@ async def delete_purchase(pid: str, user: dict = Depends(get_current_user)):
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):
     require_owner(user)
-    for coll in ("closings", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in"):
+    for coll in ("closings", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in", "opname_logs"):
         await db[coll].delete_many({})
     await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": 0.0}}, upsert=True)
     return {"ok": True}

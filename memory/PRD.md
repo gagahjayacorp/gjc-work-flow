@@ -106,6 +106,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Barang Masuk (Inbound)** dikonfirmasi menambah stok gudang otomatis (curl + testing agent verified; user sebelumnya bingung karena baseline stok negatif dari over-receiving lama — bisa dirapikan via Penyesuaian Stok).
 - **Diskon Closing** diperbarui: **Bundling 15k** (dulu 25k) = Rp1.000/paket; **Bundling 28k** (dulu 29k) = Rp2.000/paket; Total Diskon = (qty 15k×1000) + (qty 28k×2000) + Diskon Partai. Frontend & backend selaras; diverifikasi testing agent 100% (iteration_13). Catatan: key API internal tetap bundling_25 (=15k) & bundling_29 (=28k).
 
+## Implemented (2026-06 — update 14: Slop Barang Masuk, Koreksi Inbound, Log Opname, Breakdown Diskon)
+- **Barang Masuk per slop**: input qty di form Inbound kini dalam satuan **slop** (1 slop = 10 bks, konstanta SLOP_PER). Boleh pecahan (step 0.5), mis. 1,5 slop → +15 bks. Backend simpan `qty` (slop) + `pcs` (bks), stok gudang bertambah sebesar pcs. Kartu riwayat menampilkan "X slop = +Y bks".
+- **Koreksi Barang Masuk**: tombol "Koreksi" per kartu inbound → PUT /api/inbounds/{id}/correct. Ubah qty (slop), selisih pcs otomatis disesuaikan ke stok gudang (delta saja); set 0 = hapus barang & kembalikan stok. Badge "dikoreksi" muncul.
+- **Log Riwayat Penyesuaian Stok**: POST /api/warehouse/opname kini mencatat ke koleksi `opname_logs` (items old→new+delta, by, role, at). GET /api/warehouse/opname/logs. Section "Riwayat Penyesuaian Stok" di halaman /opname.
+- **Breakdown Diskon** di Laporan Keuangan Owner (/finance-report): /api/finance/ledger mengembalikan `discount_breakdown` (Bundling 15k=qty×1000, Bundling 28k=qty×2000, Partai, Total) per bulan terpilih. Kartu "Rincian Diskon Closing Cabang" (tanpa desimal).
+- `opname_logs` ikut dihapus saat Reset All Data. Diverifikasi testing agent 100% backend+frontend (iteration_14).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

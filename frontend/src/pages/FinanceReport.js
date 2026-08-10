@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { ArrowDown, ArrowUp, Scales, Receipt } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Scales, Receipt, Tag } from "@phosphor-icons/react";
 
 export default function FinanceReport() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -42,6 +42,27 @@ export default function FinanceReport() {
                 breakdown("out").map(([cat, amt]) => <div key={cat} className="flex justify-between py-1.5 border-b border-border last:border-0 text-sm"><span>{cat}</span><b className="tabular-nums text-red-600">{rp(amt)}</b></div>)}
             </div>
           </div>
+
+          {data.discount_breakdown && (
+            <div className="bg-white border border-border rounded-md p-5 mb-6" data-testid="discount-breakdown">
+              <div className="flex items-center gap-2 mb-3"><Tag size={18} weight="bold" className="text-primary" /><h3 className="font-head font-bold">Rincian Diskon Closing Cabang</h3></div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-md bg-slate-50 p-3">
+                  <div className="text-xs text-muted-foreground">Bundling 15k <span className="tabular-nums">({data.discount_breakdown.bundling_15_qty} paket)</span></div>
+                  <div className="font-head text-lg font-bold tabular-nums mt-1" data-testid="disc-b15">{rp(data.discount_breakdown.bundling_15)}</div>
+                </div>
+                <div className="rounded-md bg-slate-50 p-3">
+                  <div className="text-xs text-muted-foreground">Bundling 28k <span className="tabular-nums">({data.discount_breakdown.bundling_28_qty} paket)</span></div>
+                  <div className="font-head text-lg font-bold tabular-nums mt-1" data-testid="disc-b28">{rp(data.discount_breakdown.bundling_28)}</div>
+                </div>
+                <div className="rounded-md bg-slate-50 p-3">
+                  <div className="text-xs text-muted-foreground">Diskon Partai</div>
+                  <div className="font-head text-lg font-bold tabular-nums mt-1" data-testid="disc-partai">{rp(data.discount_breakdown.partai)}</div>
+                </div>
+              </div>
+              <div className="flex justify-between mt-3 pt-3 border-t border-border"><span className="font-semibold">Total Diskon</span><b className="tabular-nums text-primary" data-testid="disc-total">{rp(data.discount_breakdown.total)}</b></div>
+            </div>
+          )}
 
           <h2 className="font-head text-lg font-bold mb-3">Buku Kas (Semua Transaksi)</h2>
           <div className="bg-white border border-border rounded-md overflow-x-auto">

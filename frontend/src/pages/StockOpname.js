@@ -10,12 +10,13 @@ export default function StockOpname() {
   const [q, setQ] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
   const [saving, setSaving] = useState(false);
+  const [logs, setLogs] = useState([]);
 
   const load = async () => {
-    const [p, w] = await Promise.all([api.get("/products"), api.get("/warehouse/stock")]);
+    const [p, w, l] = await Promise.all([api.get("/products"), api.get("/warehouse/stock"), api.get("/warehouse/opname/logs")]);
     setProducts(p.data);
     const m = {}; w.data.forEach((x) => (m[x.product_id] = x.qty));
-    setStock(m); setVals({});
+    setStock(m); setVals({}); setLogs(l.data);
   };
   useEffect(() => { load(); }, []);
 
@@ -57,6 +58,27 @@ export default function StockOpname() {
             </div>
           );
         })}
+      </div>
+
+      <h2 className="font-head text-lg font-bold mt-8 mb-3">Riwayat Penyesuaian Stok</h2>
+      <div className="space-y-3">
+        {logs.length === 0 && <div className="text-center text-muted-foreground py-10 bg-white border border-border rounded-md">Belum ada riwayat penyesuaian.</div>}
+        {logs.map((lg) => (
+          <div key={lg.id} className="bg-white border border-border rounded-md p-4" data-testid={`opname-log-${lg.id}`}>
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+              <div className="text-sm font-semibold">oleh {lg.by} <span className="text-xs font-normal text-muted-foreground">({lg.role === "owner" ? "Owner" : "Admin Gudang"})</span></div>
+              <div className="text-xs text-muted-foreground">{new Date(lg.at).toLocaleString("id-ID")}</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {lg.items.map((it, i) => (
+                <span key={i} className="text-xs bg-slate-100 rounded px-2 py-1">
+                  {it.name}: <b className="tabular-nums">{it.old} → {it.new}</b>
+                  <span className={`ml-1 tabular-nums ${it.delta >= 0 ? "text-green-700" : "text-red-600"}`}>({it.delta >= 0 ? "+" : ""}{it.delta})</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

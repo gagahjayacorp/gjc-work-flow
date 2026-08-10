@@ -1,0 +1,28 @@
+{
+  "summary": "All 4 new features verified end-to-end (backend pytest + frontend Playwright). (1) Inbound slop calc: qty 1.5 -> pcs=15 saved and warehouse stock increased by +15; UI shows '1.5 slop = +15 bks'. (2) Inbound correction: prefill matches existing qty, changing 1.5 -> 2 applies +5 delta (backend verified before=X, after correct=X+20), 'dikoreksi' badge visible, setting qty=0 removes item and reverts stock to baseline. (3) Stock Opname log: /warehouse/opname/logs returns entries with by, role, at, and per-item {product_id, name, old, new, delta}; UI 'Riwayat Penyesuaian Stok' section renders after saving, e.g. 'Alaska Click Merah Putih 20: -25 → -22 (+3)'. (4) Finance ledger discount_breakdown returned by /finance/ledger with bundling_15=qty*1000, bundling_28=qty*2000, partai, total; UI card [data-testid=discount-breakdown] shows disc-b15=Rp1.000, disc-b28=Rp2.000, disc-partai=Rp0, disc-total=Rp3.000 (no decimals).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_new_features.py",
+    "/app/test_reports/pytest/iteration_14.xml"
+  ],
+  "action_items": [
+    "Optional cleanup: an inbound record with supplier 'QA_SLOP_2' (id=98b146d7-201f-4bc7-aa7a-4d0259c01cd7) remains with 0 items after test correction cycles (stock has been fully reverted). Safe to delete or leave. Older 'TEST_SLOP' (also zeroed) may also exist from an earlier run.",
+    "None functional. Consider adding an admin-only delete for zeroed/empty inbound records so cleanup is easier."
+  ],
+  "critical_code_review_comments": [
+    "server.py has grown to 1451 lines — recommend splitting into routers (inbound, opname, closing, finance, users/branches, auth) for maintainability.",
+    "inbound correction round()s new pcs to nearest int (round(qty*10)); qty=1.55 -> pcs=16 not 15.5. Given business rule is 1 slop = 10 bks, this is acceptable, but consider validating that qty step-only in 0.1 or 0.5 increments server-side (currently only enforced via frontend step=0.5).",
+    "warehouse_opname persists only when old != new (line 612-613) — good, but the opname log entry is created even for a single-item change; consider also recording per-product created_at for future filtering.",
+    "No CSRF token on cookie-based session auth (documented previously); still applicable.",
+    "discount_breakdown reads legacy field names bundling_25/bundling_29 in DB — fine for backward compat, but comment/rename in schema is recommended to avoid confusion (labels say 15k/28k)."
+  ],
+  "updated_files": ["/app/backend/tests/test_new_features.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Admin Gudang gudang@gagahjaya.com/gudang123, Staff cabang1@gagahjaya.com/cabang123 (cookie-session auth)",
+  "seed_data_creation": "Created 1 inbound (QA_SLOP_2) then zeroed via correction (net stock impact = 0). 2 opname_logs entries created (adjust +3 then -3 to restore). Discount breakdown checked against pre-existing closings; no new closing created.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New endpoints tested: PUT /api/inbounds/{id}/correct, GET /api/warehouse/opname/logs, and /api/finance/ledger now includes 'discount_breakdown' key. Frontend testids added: correct-inbound-<id>, save-edit-inbound-btn, edit-inbound-qty-<pid>, opname-log-<id>, discount-breakdown, disc-b15/b28/partai/total. Playwright login uses data-testid=email-input/password-input/login-submit (not button[type=submit]).",
+  "rca of the issue": "N/A — no bugs found. All 4 new features work as specified."
+}
