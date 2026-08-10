@@ -66,21 +66,30 @@ export default function FinanceReport() {
 
           <h2 className="font-head text-lg font-bold mb-3">Buku Kas (Semua Transaksi)</h2>
           <div className="bg-white border border-border rounded-md overflow-x-auto">
-            <table className="w-full text-sm min-w-[720px]">
+            <table className="w-full text-sm min-w-[1080px]">
               <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-                <tr><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Kategori</th><th className="text-left px-4 py-3">Keterangan</th><th className="text-right px-4 py-3">Masuk</th><th className="text-right px-4 py-3">Keluar</th></tr>
+                <tr><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Kategori</th><th className="text-left px-4 py-3">Keterangan</th><th className="text-right px-3 py-3">Cash</th><th className="text-right px-3 py-3">QRIS</th><th className="text-right px-3 py-3">Bundling 15k</th><th className="text-right px-3 py-3">Bundling 28k</th><th className="text-right px-3 py-3">Diskon Partai</th><th className="text-right px-4 py-3">Masuk</th><th className="text-right px-4 py-3">Keluar</th></tr>
               </thead>
               <tbody>
-                {data.entries.map((e, i) => (
-                  <tr key={i} className="border-t border-border hover:bg-slate-50 transition-colors" data-testid={`ledger-row-${i}`}>
-                    <td className="px-4 py-3 tabular-nums">{e.date}</td>
-                    <td className="px-4 py-3">{e.category}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{e.description || "-"}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-green-700">{e.type === "in" ? rp(e.amount) : "-"}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-red-600">{e.type === "out" ? rp(e.amount) : "-"}</td>
-                  </tr>
-                ))}
-                {data.entries.length === 0 && <tr><td colSpan={5} className="px-4 py-12 text-center text-muted-foreground"><Receipt size={28} className="mx-auto mb-2 opacity-40" />Belum ada transaksi bulan ini.</td></tr>}
+                {data.entries.map((e, i) => {
+                  const d = e.detail || {};
+                  const has = !!e.detail;
+                  return (
+                    <tr key={i} className="border-t border-border hover:bg-slate-50 transition-colors" data-testid={`ledger-row-${i}`}>
+                      <td className="px-4 py-3 tabular-nums">{e.date}</td>
+                      <td className="px-4 py-3">{e.category}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{e.description || "-"}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{has ? rp(d.cash) : "-"}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{has ? rp(d.qris) : "-"}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-amber-700">{has && d.bundling_15 ? rp(d.bundling_15) : "-"}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-amber-700">{has && d.bundling_28 ? rp(d.bundling_28) : "-"}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-amber-700">{has && d.partai ? rp(d.partai) : "-"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-green-700">{e.type === "in" ? rp(e.amount) : "-"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-red-600">{e.type === "out" ? rp(e.amount) : "-"}</td>
+                    </tr>
+                  );
+                })}
+                {data.entries.length === 0 && <tr><td colSpan={10} className="px-4 py-12 text-center text-muted-foreground"><Receipt size={28} className="mx-auto mb-2 opacity-40" />Belum ada transaksi bulan ini.</td></tr>}
               </tbody>
             </table>
           </div>

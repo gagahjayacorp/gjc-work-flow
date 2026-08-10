@@ -1185,10 +1185,16 @@ async def finance_ledger():
     """Unified money-in / money-out ledger from all sources."""
     entries = []
     async for c in db.closings.find({}):
-        amt = (c.get("total_cash") or 0) + (c.get("total_qris") or 0)
+        cash = c.get("total_cash") or 0
+        qris = c.get("total_qris") or 0
+        amt = cash + qris
         if amt:
             entries.append({"date": c.get("date"), "type": "in", "category": "Closing Cabang",
-                            "description": f"{c.get('branch_name', 'Cabang')} — Cash + QRIS", "amount": amt, "ref": c.get("id")})
+                            "description": f"{c.get('branch_name', 'Cabang')} — Cash + QRIS", "amount": amt, "ref": c.get("id"),
+                            "detail": {"cash": cash, "qris": qris,
+                                       "bundling_15": (c.get("bundling_25") or 0) * 1000,
+                                       "bundling_28": (c.get("bundling_29") or 0) * 2000,
+                                       "partai": c.get("diskon_partai") or 0}})
     async for m in db.cash_in.find({}):
         entries.append({"date": m.get("date"), "type": "in", "category": m.get("source", "Lainnya"),
                         "description": m.get("description", ""), "amount": m.get("amount", 0), "ref": m.get("id")})
