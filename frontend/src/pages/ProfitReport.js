@@ -45,7 +45,7 @@ export default function ProfitReport() {
 
   const editPreview = editDoc ? (() => {
     let sold = 0, omzet = 0;
-    editDoc.items.forEach((it) => { const s = it.opening + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
+    editDoc.items.forEach((it) => { const s = it.opening + it.refilled + (it.restocked || 0) - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
     const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + (Number(money.discount) || 0) + (Number(money.operational) || 0);
     return { sold, omzet, profit: omzet - (Number(money.discount) || 0) - (Number(money.operational) || 0), selisih: moneyIn - omzet };
   })() : null;
@@ -98,11 +98,11 @@ export default function ProfitReport() {
               <h2 className="font-head text-lg font-bold">Barang Minus (Stok Fisik Melebihi Ketersediaan)</h2>
               <span className="ml-1 inline-flex px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-xs font-bold" data-testid="minus-count">{minus.length}</span>
             </div>
-            <p className="text-sm text-muted-foreground mb-3">Sisa fisik yang dilaporkan lebih besar dari stok yang tersedia (Stok Awal + Refill). Perlu dicek — kemungkinan salah input atau ada barang masuk yang belum tercatat.</p>
+            <p className="text-sm text-muted-foreground mb-3">Sisa fisik yang dilaporkan lebih besar dari stok yang tersedia (Stok Awal + Refill + Restok). Perlu dicek — kemungkinan salah input atau ada barang masuk yang belum tercatat.</p>
             <div className="bg-white border border-red-200 rounded-md overflow-x-auto">
-              <table className="w-full text-sm min-w-[640px]">
+              <table className="w-full text-sm min-w-[720px]">
                 <thead className="bg-red-50 text-red-700 text-xs uppercase tracking-wider">
-                  <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Barang</th><th className="text-right px-4 py-3">Stok Awal</th><th className="text-right px-4 py-3">Refill</th><th className="text-right px-4 py-3">Sisa Fisik</th><th className="text-right px-4 py-3">Minus</th></tr>
+                  <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Barang</th><th className="text-right px-4 py-3">Stok Awal</th><th className="text-right px-4 py-3">Refill</th><th className="text-right px-4 py-3">Restok</th><th className="text-right px-4 py-3">Sisa Fisik</th><th className="text-right px-4 py-3">Minus</th></tr>
                 </thead>
                 <tbody>
                   {minus.map((m, i) => (
@@ -112,6 +112,7 @@ export default function ProfitReport() {
                       <td className="px-4 py-3">{m.name}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{m.opening}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{m.refilled}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{m.restocked || 0}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{m.closing}</td>
                       <td className="px-4 py-3 text-right tabular-nums font-bold text-red-600">{m.sold}</td>
                     </tr>
@@ -144,15 +145,16 @@ export default function ProfitReport() {
             <>
               <div className="max-h-72 overflow-y-auto border border-border rounded-md">
                 <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2">Awal</th><th className="text-right px-3 py-2">Refill</th><th className="text-right px-3 py-2 w-24">Sisa Fisik</th><th className="text-right px-3 py-2">Terjual</th></tr></thead>
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2">Awal</th><th className="text-right px-3 py-2">Refill</th><th className="text-right px-3 py-2">Restok</th><th className="text-right px-3 py-2 w-24">Sisa Fisik</th><th className="text-right px-3 py-2">Terjual</th></tr></thead>
                   <tbody>
                     {editDoc.items.map((it) => {
-                      const s = it.opening + it.refilled - Number(editVals[it.product_id] || 0);
+                      const s = it.opening + it.refilled + (it.restocked || 0) - Number(editVals[it.product_id] || 0);
                       return (
                         <tr key={it.product_id} className="border-t border-border">
                           <td className="px-3 py-1.5">{it.name}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{it.opening}</td>
                           <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{it.refilled}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">{it.restocked || 0}</td>
                           <td className="px-3 py-1.5 text-right"><input data-testid={`edit-qty-${it.product_id}`} type="number" min="0" value={editVals[it.product_id] ?? ""} onChange={(e) => setEditVals({ ...editVals, [it.product_id]: e.target.value })} className="w-20 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
                           <td className={`px-3 py-1.5 text-right tabular-nums font-semibold ${s > 0 ? "text-green-700" : s < 0 ? "text-red-600" : ""}`}>{s}</td>
                         </tr>

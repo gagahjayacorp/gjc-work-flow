@@ -808,6 +808,10 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     async for r in db.refills.find({"branch_id": branch_id, "status": "completed", "completed_date": d}):
         for it in r["items"]:
             refilled[it["product_id"]] = refilled.get(it["product_id"], 0) + (it.get("received_qty") or 0)
+    restocked = {}
+    async for r in db.restocks.find({"branch_id": branch_id, "status": "completed", "completed_date": d}):
+        for it in r["items"]:
+            restocked[it["product_id"]] = restocked.get(it["product_id"], 0) + (it.get("received_qty") or 0)
     stock_rows = {s["product_id"]: s.get("qty", 0) for s in await db.branch_stock.find({"branch_id": branch_id}).to_list(2000)}
     prods = await product_map()
     items = []
@@ -820,11 +824,12 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         cost = p.get("cost_price", 0)
         current = stock_rows.get(ci.product_id, 0)
         ref = refilled.get(ci.product_id, 0)
-        opening = current - ref
+        rst = restocked.get(ci.product_id, 0)
+        opening = current - ref - rst
         sold = current - ci.closing_qty
         omzet = sold * price
         hpp = sold * cost
-        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp})
+        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "restocked": rst, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp})
         total_sold += sold
         total_omzet += omzet
         total_hpp += hpp
@@ -869,7 +874,7 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         price = it.get("price", prods.get(it["product_id"], {}).get("price", 0))
         cost = it.get("cost", prods.get(it["product_id"], {}).get("cost_price", 0))
         it["cost"] = cost
-        it["sold"] = it.get("opening", 0) + it.get("refilled", 0) - it["closing"]
+        it["sold"] = it.get("opening", 0) + it.get("refilled", 0) + it.get("restocked", 0) - it["closing"]
         it["omzet"] = it["sold"] * price
         it["hpp"] = it["sold"] * cost
         it["gross_profit"] = it["omzet"] - it["hpp"]
