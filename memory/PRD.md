@@ -134,6 +134,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Frontend Closing: tombol jadi "Kirim Closing"; saat sudah closing hari ini tombol **disable** ("Sudah Closing Hari Ini") + pesan "Anda sudah melakukan closing untuk hari ini".
 - **Terverifikasi e2e (curl, akun+cabang uji, lalu dibersihkan)**: A closing#1=200, A closing#2=400, B (akun beda, cabang sama)=200. PASS ✅.
 
+## Implemented (2026-06 — update 19: Auto-Save Draft + Bersihkan Form di Closing)
+- **Auto-Save Draft**: semua input form closing (sisa stok, cash, qris, bundling, partai, opex) otomatis tersimpan ke `localStorage` (key per akun: `closing_draft_{user_id}`) — tidak hilang saat refresh/pindah app. Draft dimuat kembali saat buka form.
+- **Tombol "Bersihkan Form"**: ditempatkan di bawah, jauh dari tombol Kirim, dengan konfirmasi AlertDialog ("Apakah Anda yakin ingin menghapus semua data yang sudah diisi?") — data hanya terhapus jika klik "Ya, Hapus".
+- **Draft bersih otomatis**: dihapus dari localStorage setelah closing berhasil di-submit (juga saat form kosong). Frontend-only, compile bersih.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

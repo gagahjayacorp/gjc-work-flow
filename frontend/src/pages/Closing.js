@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { MagnifyingGlass, ClipboardText } from "@phosphor-icons/react";
+import { MagnifyingGlass, ClipboardText, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 
 export default function Closing() {
   const [products, setProducts] = useState([]);
@@ -19,17 +20,49 @@ export default function Closing() {
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState("input");
   const [alreadyClosed, setAlreadyClosed] = useState(false);
+  const [draftKey, setDraftKey] = useState(null);
+  const loadedRef = useRef(false);
 
   useEffect(() => {
     api.get("/auth/me").then((r) => {
+      const key = `closing_draft_${r.data.id}`;
       api.get(`/branch-stock/${r.data.branch_id}`).then((s) => {
         const m = {}; s.data.forEach((x) => (m[x.product_id] = x.qty)); setStock(m);
       });
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (d.closing) setClosing(d.closing);
+          if (d.cash != null) setCash(d.cash);
+          if (d.qris != null) setQris(d.qris);
+          if (d.bundle25 != null) setBundle25(d.bundle25);
+          if (d.bundle29 != null) setBundle29(d.bundle29);
+          if (d.partai != null) setPartai(d.partai);
+          if (d.operational != null) setOperational(d.operational);
+        }
+      } catch (e) { /* ignore corrupt draft */ }
+      loadedRef.current = true;
+      setDraftKey(key);
     });
     api.get("/products").then((r) => setProducts(r.data));
     api.get("/closings/my-status").then((r) => setAlreadyClosed(r.data.done));
     loadHistory();
   }, []);
+
+  // Auto-save draft to localStorage
+  useEffect(() => {
+    if (!draftKey || !loadedRef.current) return;
+    const hasData = Object.values(closing).some((v) => v !== "" && v != null) || cash || qris || bundle25 || bundle29 || partai || operational;
+    if (hasData) localStorage.setItem(draftKey, JSON.stringify({ closing, cash, qris, bundle25, bundle29, partai, operational }));
+    else localStorage.removeItem(draftKey);
+  }, [closing, cash, qris, bundle25, bundle29, partai, operational, draftKey]);
+
+  const clearForm = () => {
+    setClosing({}); setCash(""); setQris(""); setBundle25(""); setBundle29(""); setPartai(""); setOperational("");
+    if (draftKey) localStorage.removeItem(draftKey);
+    toast.success("Form dibersihkan");
+  };
 
   const loadHistory = () => api.get("/closings").then((r) => setHistory(r.data));
 
@@ -60,6 +93,7 @@ export default function Closing() {
       const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: Number(operational) || 0 });
       toast.success(`Closing tersimpan. Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
       setAlreadyClosed(true);
+      if (draftKey) localStorage.removeItem(draftKey);
       setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");
     } catch (e) { toast.error(apiErr(e)); }
   };
@@ -131,6 +165,25 @@ export default function Closing() {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="mt-6 pt-4 border-t border-border flex items-center justify-between flex-wrap gap-3">
+            <span className="text-xs text-muted-foreground">Data otomatis tersimpan sementara di perangkat ini agar tidak hilang saat refresh.</span>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button data-testid="clear-draft-btn" className="h-9 px-3 rounded-md border border-red-200 text-red-600 text-sm font-medium flex items-center gap-1.5 hover:bg-red-50 transition-colors"><Trash size={15} weight="bold" /> Bersihkan Form</button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Bersihkan Form?</AlertDialogTitle>
+                  <AlertDialogDescription>Apakah Anda yakin ingin menghapus semua data yang sudah diisi?</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel data-testid="clear-draft-cancel">Batal</AlertDialogCancel>
+                  <AlertDialogAction data-testid="clear-draft-confirm" onClick={clearForm} className="bg-red-600 hover:bg-red-700">Ya, Hapus</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </>
       ) : (
