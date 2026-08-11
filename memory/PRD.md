@@ -119,6 +119,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Stok gudang di form Ajukan Refill**: endpoint baru GET /api/warehouse/availability (semua role) → {product_id: qty}. Form refill menampilkan "Stok gudang: N" (hijau bila >0, merah bila ≤0) di bawah nama & sebelah harga, agar staff tahu ketersediaan.
 - **Penyesuaian Stok Gudang 2 kolom input**: Qty Slop + Qty Bks, total = (Qty Slop × 10) + Qty Bks; kolom Total live-preview, nilai total disimpan sebagai stok.
 
+## Implemented (2026-06 — update 16: Audit rumus stok + kolom Restok di laporan)
+- **Audit logika stok (gudang & cabang) — hasil: rumus inti sudah benar.** Barang masuk supplier slop×10=bks; penjualan langsung/refill/restok/koreksi memotong stok gudang dalam bks; `Terjual cabang = stok tersedia − sisa fisik` (stok tersedia = sisa closing kemarin + restok + total refill).
+- **Fix rincian laporan**: Restok Pagi dulu diam-diam tergabung ke kolom "Stok Awal". Kini closing menyimpan `restocked` terpisah; opening = sisa closing kemarin murni. Laporan Profit & tabel Barang Minus menampilkan kolom terpisah dengan urutan: **Stok Awal → Restok → Total Refill → Sisa Fisik → Terjual**. Rumus koreksi closing (edit Owner) ikut menghitung restok.
+- **Terverifikasi 1 siklus penuh (curl e2e, produk+cabang+staff uji, lalu dibersihkan)**: inbound 10 slop→100 bks; opening 20 + restok 30 + refill (10+15=25) − sisa 5 = **terjual 70**, omzet Rp1.050.000. Stok gudang terpotong tepat (100−30−10−15=45). Semua PASS ✅.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
