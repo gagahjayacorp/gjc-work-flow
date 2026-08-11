@@ -139,6 +139,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Tombol "Bersihkan Form"**: ditempatkan di bawah, jauh dari tombol Kirim, dengan konfirmasi AlertDialog ("Apakah Anda yakin ingin menghapus semua data yang sudah diisi?") — data hanya terhapus jika klik "Ya, Hapus".
 - **Draft bersih otomatis**: dihapus dari localStorage setelah closing berhasil di-submit (juga saat form kosong). Frontend-only, compile bersih.
 
+## Implemented (2026-06 — update 20: Laporan Nett Profit per cabang)
+- **Laporan Nett Profit** (`/net-profit`, Owner): profit **terpisah per cabang** dengan rumus `Nett Profit = (Cash + QRIS) − HPP Barang Terjual − Diskon − Operasional` (pakai uang masuk aktual, bukan omzet estimasi).
+- Filter: preset **Hari Ini / Minggu Ini / Bulan Ini** + rentang tanggal custom (start–end), dan filter **per cabang** (Semua / spesifik). Backend `GET /reports/net-profit?start&end&branch_id`.
+- Tabel per cabang (Cash, QRIS, Uang Masuk, HPP, Diskon, Operasional, Nett Profit) + baris TOTAL + kartu total periode.
+- **Terverifikasi e2e (2 cabang uji, lalu dibersihkan)**: A (180rb−120rb hpp−5rb disc−10rb ops)=Rp45.000 ✓; B (100rb−120rb hpp)=−Rp20.000 ✓; filter per cabang=1 row ✓. PASS ALL.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
