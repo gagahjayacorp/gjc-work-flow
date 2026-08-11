@@ -19,7 +19,7 @@ const NAV = [
   { to: "/branch-stock", label: "Stok Cabang", icon: Storefront, roles: ["owner", "branch_staff"] },
   { to: "/warehouse", label: "Stok Gudang", icon: Warehouse, roles: ["owner", "warehouse_admin"] },
   { to: "/inbound", label: "Barang Masuk", icon: Truck, roles: ["owner", "warehouse_admin"] },
-  { to: "/supplier-po", label: "PO ke Supplier", icon: FileText, roles: ["owner", "warehouse_admin"] },
+  { to: "/supplier-po", label: "PO ke Supplier", icon: FileText, roles: ["owner"] },
   { to: "/products", label: "Produk / SKU", icon: Package, roles: ["owner", "warehouse_admin"] },
   { to: "/finance", label: "Saldo & Arus Kas", icon: Bank, roles: ["owner"] },
   { to: "/purchases", label: "Pembelian Supplier", icon: ShoppingCart, roles: ["owner"] },

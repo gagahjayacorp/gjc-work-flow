@@ -52,7 +52,7 @@ function App() {
           <Route path="/restock/:id" element={page(<RestokDetail />, ALL)} />
           <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
           <Route path="/price-list" element={page(<PriceList />, ["owner", "warehouse_admin", "branch_staff"])} />
-          <Route path="/supplier-po" element={page(<SupplierPO />, WH)} />
+          <Route path="/supplier-po" element={page(<SupplierPO />, ["owner"])} />
           <Route path="/branch-stock" element={page(<BranchStock />, ["owner", "branch_staff"])} />
           <Route path="/warehouse" element={page(<WarehouseStock />, WH)} />
           <Route path="/inbound" element={page(<Inbound />, WH)} />
