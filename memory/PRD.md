@@ -113,6 +113,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Breakdown Diskon** di Laporan Keuangan Owner (/finance-report): /api/finance/ledger mengembalikan `discount_breakdown` (Bundling 15k=qty×1000, Bundling 28k=qty×2000, Partai, Total) per bulan terpilih. Kartu "Rincian Diskon Closing Cabang" (tanpa desimal).
 - `opname_logs` ikut dihapus saat Reset All Data. Diverifikasi testing agent 100% backend+frontend (iteration_14).
 
+## Implemented (2026-06 — update 15: Buku Kas detail, Price List, Stok Gudang di Refill, Opname 2-kolom)
+- **Buku Kas lebih detail**: /api/finance/ledger tiap entri closing punya `detail` (cash, qris, bundling_15=qty×1000, bundling_28=qty×2000, partai). Tabel Buku Kas di Laporan Keuangan menampilkan kolom Cash, QRIS, Bundling 15k, Bundling 28k, Diskon Partai. Keterangan closing = nama cabang saja (tanpa "— Cash + QRIS"). Diskon Penjualan Langsung Gudang dihitung di kolom Diskon Partai.
+- **Menu Daftar Harga (Price List)** (`/price-list`, semua role): daftar semua SKU + Harga Jual, quick search + filter harga (dropdown), read-only.
+- **Stok gudang di form Ajukan Refill**: endpoint baru GET /api/warehouse/availability (semua role) → {product_id: qty}. Form refill menampilkan "Stok gudang: N" (hijau bila >0, merah bila ≤0) di bawah nama & sebelah harga, agar staff tahu ketersediaan.
+- **Penyesuaian Stok Gudang 2 kolom input**: Qty Slop + Qty Bks, total = (Qty Slop × 10) + Qty Bks; kolom Total live-preview, nilai total disimpan sebagai stok.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

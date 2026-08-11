@@ -429,6 +429,12 @@ async def warehouse_stock(user: dict = Depends(get_current_user)):
     rows = await db.warehouse_stock.find({}, {"_id": 0}).to_list(2000)
     return await stock_with_products(rows)
 
+@api.get("/warehouse/availability")
+async def warehouse_availability(user: dict = Depends(get_current_user)):
+    """Ketersediaan stok gudang (qty per SKU) — dapat diakses semua role untuk info refill."""
+    rows = await db.warehouse_stock.find({}, {"_id": 0}).to_list(2000)
+    return {r["product_id"]: r.get("qty", 0) for r in rows}
+
 # ---------------- Inbound ----------------
 @api.post("/inbounds")
 async def create_inbound(body: InboundBody, user: dict = Depends(get_current_user)):

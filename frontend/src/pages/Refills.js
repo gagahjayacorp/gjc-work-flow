@@ -18,10 +18,16 @@ export default function Refills() {
   const [search, setSearch] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
   const [filter, setFilter] = useState("");
+  const [whStock, setWhStock] = useState({});
 
   const load = () => api.get("/refills", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [filter]);
-  useEffect(() => { if (!isWarehouse) api.get("/products").then((r) => setProducts(r.data)); }, [isWarehouse]);
+  useEffect(() => {
+    if (!isWarehouse) {
+      api.get("/products").then((r) => setProducts(r.data));
+      api.get("/warehouse/availability").then((r) => setWhStock(r.data));
+    }
+  }, [isWarehouse]);
 
   const submit = async () => {
     const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, requested_qty: Number(v) }));
@@ -78,12 +84,21 @@ export default function Refills() {
           </select>
           <div className="max-h-72 overflow-y-auto border border-border rounded-md">
             <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-20 text-right">Qty Minta</span></div>
-            {filteredProducts.map((p) => (
-              <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
-                <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}</div></div>
-                <input data-testid={`refill-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-              </div>
-            ))}
+            {filteredProducts.map((p) => {
+              const avail = whStock[p.id] ?? 0;
+              return (
+                <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium leading-tight break-words">{p.name}</div>
+                    <div className="text-xs mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span className="text-muted-foreground">{rp(p.price)}</span>
+                      <span className={`tabular-nums font-medium ${avail <= 0 ? "text-red-600" : "text-emerald-600"}`}>Stok gudang: {avail}</span>
+                    </div>
+                  </div>
+                  <input data-testid={`refill-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                </div>
+              );
+            })}
           </div>
           <DialogFooter><button data-testid="submit-refill-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Ajukan ke Gudang</button></DialogFooter>
         </DialogContent>

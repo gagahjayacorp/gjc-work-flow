@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText,
   Storefront, SignOut, List, X, ChartLineUp, Wallet, UsersThree, Buildings,
-  Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass,
+  Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag,
 } from "@phosphor-icons/react";
 
 const NAV = [
@@ -15,6 +15,7 @@ const NAV = [
   { to: "/opname", label: "Penyesuaian Stok", icon: ClipboardText, roles: ["owner", "warehouse_admin"] },
   { to: "/audit", label: "Laporan Audit Closing", icon: MagnifyingGlass, roles: ["owner"] },
   { to: "/closing", label: "Closing Harian", icon: ClipboardText, roles: ["branch_staff"] },
+  { to: "/price-list", label: "Daftar Harga", icon: Tag, roles: ["owner", "warehouse_admin", "branch_staff"] },
   { to: "/branch-stock", label: "Stok Cabang", icon: Storefront, roles: ["owner", "branch_staff"] },
   { to: "/warehouse", label: "Stok Gudang", icon: Warehouse, roles: ["owner", "warehouse_admin"] },
   { to: "/inbound", label: "Barang Masuk", icon: Truck, roles: ["owner", "warehouse_admin"] },
