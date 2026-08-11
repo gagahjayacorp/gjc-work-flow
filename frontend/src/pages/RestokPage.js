@@ -22,10 +22,16 @@ export default function RestokPage() {
   const [priceFilter, setPriceFilter] = useState("");
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dateFilter, setDateFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
 
   const load = () => api.get("/restocks", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [filter]);
   useEffect(() => { if (isWarehouse) api.get("/branches").then((r) => setBranches(r.data)); }, [isWarehouse]);
+
+  const visibleList = list.filter((r) =>
+    (!dateFilter || (r.created_at || "").slice(0, 10) === dateFilter) &&
+    (!branchFilter || r.branch_id === branchFilter));
 
   const openNew = () => { setBranchId(""); setPrefill(null); setQty({}); setNote(""); setSearch(""); setPriceFilter(""); setOnlyFilled(false); setOpen(true); };
 
@@ -65,8 +71,19 @@ export default function RestokPage() {
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2 mb-4 items-center">
+        <input type="date" data-testid="restock-date-filter" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-white text-sm focus:ring-2 focus:ring-primary focus:outline-none" />
+        {isWarehouse && (
+          <select data-testid="restock-branch-filter" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-white text-sm focus:ring-2 focus:ring-primary focus:outline-none">
+            <option value="">Semua Cabang</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        )}
+        {(dateFilter || branchFilter) && <button data-testid="restock-clear-filter" onClick={() => { setDateFilter(""); setBranchFilter(""); }} className="h-9 px-3 rounded-md text-sm text-primary font-medium hover:bg-slate-50">Reset</button>}
+      </div>
+
       <div className="space-y-3">
-        {list.map((r) => (
+        {visibleList.map((r) => (
           <button key={r.id} onClick={() => nav(`/restock/${r.id}`)} data-testid={`restock-${r.id}`} className="w-full text-left bg-white border border-border rounded-md p-4 hover:shadow-sm hover:-translate-y-[1px] transition-transform flex items-center gap-4">
             <span className="h-10 w-10 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Sun size={20} weight="bold" /></span>
             <div className="flex-1 min-w-0">
@@ -77,6 +94,7 @@ export default function RestokPage() {
           </button>
         ))}
         {list.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Belum ada restok.</div>}
+        {list.length > 0 && visibleList.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Tidak ada restok pada filter ini.</div>}
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>

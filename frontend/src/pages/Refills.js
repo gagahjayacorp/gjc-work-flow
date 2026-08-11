@@ -19,6 +19,9 @@ export default function Refills() {
   const [priceFilter, setPriceFilter] = useState("");
   const [filter, setFilter] = useState("");
   const [whStock, setWhStock] = useState({});
+  const [branches, setBranches] = useState([]);
+  const [dateFilter, setDateFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState("");
 
   const load = () => api.get("/refills", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [filter]);
@@ -26,8 +29,14 @@ export default function Refills() {
     if (!isWarehouse) {
       api.get("/products").then((r) => setProducts(r.data));
       api.get("/warehouse/availability").then((r) => setWhStock(r.data));
+    } else {
+      api.get("/branches").then((r) => setBranches(r.data));
     }
   }, [isWarehouse]);
+
+  const visibleList = list.filter((r) =>
+    (!dateFilter || (r.created_at || "").slice(0, 10) === dateFilter) &&
+    (!branchFilter || r.branch_id === branchFilter));
 
   const submit = async () => {
     const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, requested_qty: Number(v) }));
@@ -50,14 +59,25 @@ export default function Refills() {
       <PageHeader title="Refill / Serah Terima" subtitle={isWarehouse ? "Proses request refill dari cabang & serah terima barang." : "Ajukan refill barang dari gudang & terima barang."}
         action={!isWarehouse && <button data-testid="new-refill-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Ajukan Refill</button>} />
 
-      <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-3">
         {filters.map(([v, l]) => (
           <button key={v} onClick={() => setFilter(v)} data-testid={`filter-${v || "all"}`} className={`h-9 px-3 rounded-md text-sm font-medium transition-colors ${filter === v ? "bg-primary text-white" : "bg-white border border-border text-slate-600 hover:bg-slate-50"}`}>{l}</button>
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2 mb-4 items-center">
+        <input type="date" data-testid="refill-date-filter" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-white text-sm focus:ring-2 focus:ring-primary focus:outline-none" />
+        {isWarehouse && (
+          <select data-testid="refill-branch-filter" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-white text-sm focus:ring-2 focus:ring-primary focus:outline-none">
+            <option value="">Semua Cabang</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        )}
+        {(dateFilter || branchFilter) && <button data-testid="refill-clear-filter" onClick={() => { setDateFilter(""); setBranchFilter(""); }} className="h-9 px-3 rounded-md text-sm text-primary font-medium hover:bg-slate-50">Reset</button>}
+      </div>
+
       <div className="space-y-3">
-        {list.map((r) => (
+        {visibleList.map((r) => (
           <button key={r.id} onClick={() => nav(`/refills/${r.id}`)} data-testid={`refill-${r.id}`} className="w-full text-left bg-white border border-border rounded-md p-4 hover:shadow-sm hover:-translate-y-[1px] transition-transform flex items-center gap-4">
             <span className="h-10 w-10 rounded-md bg-blue-50 text-primary flex items-center justify-center shrink-0"><ArrowsClockwise size={20} weight="bold" /></span>
             <div className="flex-1 min-w-0">
@@ -71,6 +91,7 @@ export default function Refills() {
           </button>
         ))}
         {list.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Belum ada request refill.</div>}
+        {list.length > 0 && visibleList.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Tidak ada refill pada filter ini.</div>}
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
