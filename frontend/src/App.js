@@ -20,6 +20,7 @@ import AuditReport from "@/pages/AuditReport";
 import StockOpname from "@/pages/StockOpname";
 import Closing from "@/pages/Closing";
 import ProfitReport from "@/pages/ProfitReport";
+import NetProfitReport from "@/pages/NetProfitReport";
 import OpexPage from "@/pages/OpexPage";
 import UsersPage from "@/pages/UsersPage";
 import BranchesPage from "@/pages/BranchesPage";
@@ -59,6 +60,7 @@ function App() {
           <Route path="/products" element={page(<Products />, WH)} />
           <Route path="/opex" element={page(<OpexPage />, ["owner"])} />
           <Route path="/profit" element={page(<ProfitReport />, ["owner"])} />
+          <Route path="/net-profit" element={page(<NetProfitReport />, ["owner"])} />
           <Route path="/direct-sales" element={page(<DirectSalePage />, ["owner"])} />
           <Route path="/opname" element={page(<StockOpname />, ["owner", "warehouse_admin"])} />
           <Route path="/audit" element={page(<AuditReport />, ["owner"])} />

@@ -1048,6 +1048,42 @@ async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = N
                  "sku_count": len(c.get("items", []))} for c in docs]
     return docs
 
+@api.get("/reports/net-profit")
+async def net_profit_report(start: Optional[str] = None, end: Optional[str] = None, branch_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    q = {}
+    if start and end:
+        q["date"] = {"$gte": start, "$lte": end}
+    elif start:
+        q["date"] = {"$gte": start}
+    elif end:
+        q["date"] = {"$lte": end}
+    if branch_id:
+        q["branch_id"] = branch_id
+    branches = {b["id"]: b["name"] for b in await db.branches.find({}, {"_id": 0}).to_list(200)}
+    per = {}
+    async for c in db.closings.find(q):
+        bid = c.get("branch_id")
+        a = per.setdefault(bid, {"branch_id": bid, "branch_name": c.get("branch_name") or branches.get(bid, "?"),
+                                 "cash": 0.0, "qris": 0.0, "hpp": 0.0, "discount": 0.0, "operational": 0.0, "sold": 0, "omzet": 0.0, "closings": 0})
+        a["cash"] += c.get("total_cash", 0) or 0
+        a["qris"] += c.get("total_qris", 0) or 0
+        a["hpp"] += c.get("total_hpp", 0) or 0
+        a["discount"] += c.get("discount", 0) or 0
+        a["operational"] += c.get("operational_cost", 0) or 0
+        a["sold"] += c.get("total_sold", 0) or 0
+        a["omzet"] += c.get("total_omzet", 0) or 0
+        a["closings"] += 1
+    rows = []
+    for a in per.values():
+        a["money_in"] = a["cash"] + a["qris"]
+        a["net_profit"] = a["money_in"] - a["hpp"] - a["discount"] - a["operational"]
+        rows.append(a)
+    rows.sort(key=lambda x: x["branch_name"])
+    keys = ("cash", "qris", "money_in", "hpp", "discount", "operational", "net_profit", "sold", "omzet", "closings")
+    totals = {k: sum(r[k] for r in rows) for k in keys} if rows else {k: 0 for k in keys}
+    return {"rows": rows, "totals": totals}
+
 # ---------------- Dashboard ----------------
 @api.get("/dashboard")
 async def dashboard(user: dict = Depends(get_current_user)):
