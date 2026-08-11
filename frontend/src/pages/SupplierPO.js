@@ -45,7 +45,7 @@ export default function SupplierPO() {
       [esc("Tanggal PO"), esc(poDate)],
       [esc("Supplier"), esc(supplier || "-")],
       [],
-      [esc("No"), esc("Nama Produk"), esc("QTY PO (slop)")],
+      [esc("No"), esc("Nama Produk"), esc("QTY PO")],
       ...items.map((it, i) => [esc(i + 1), esc(it.name), esc(it.slop)]),
     ];
     const csv = "\uFEFF" + lines.map((r) => r.join(",")).join("\r\n");
@@ -139,7 +139,7 @@ export default function SupplierPO() {
             <tr>
               <th style={{ textAlign: "left", borderBottom: "2px solid #000", padding: "8px 6px", width: 50 }}>No</th>
               <th style={{ textAlign: "left", borderBottom: "2px solid #000", padding: "8px 6px" }}>Nama Produk</th>
-              <th style={{ textAlign: "right", borderBottom: "2px solid #000", padding: "8px 6px", width: 140 }}>QTY PO (slop)</th>
+              <th style={{ textAlign: "right", borderBottom: "2px solid #000", padding: "8px 6px", width: 140 }}>QTY PO</th>
             </tr>
           </thead>
           <tbody>
