@@ -804,6 +804,9 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     require_staff(user)
     d = body.date or today_str()
     branch_id = user["branch_id"]
+    dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
+    if dup:
+        raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk hari ini")
     refilled = {}
     async for r in db.refills.find({"branch_id": branch_id, "status": "completed", "completed_date": d}):
         for it in r["items"]:
@@ -852,10 +855,17 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
            "discount": disc, "operational_cost": ops,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
-           "created_by": user["name"], "created_at": now_iso()}
+           "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now_iso()}
     await db.closings.insert_one(doc)
     doc.pop("_id", None)
     return doc
+
+@api.get("/closings/my-status")
+async def my_closing_status(date: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_staff(user)
+    d = date or today_str()
+    dup = await db.closings.find_one({"branch_id": user["branch_id"], "date": d, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
+    return {"done": bool(dup), "date": d}
 
 @api.put("/closings/{cid}")
 async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get_current_user)):

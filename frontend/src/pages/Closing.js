@@ -18,6 +18,7 @@ export default function Closing() {
   const [partai, setPartai] = useState("");
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState("input");
+  const [alreadyClosed, setAlreadyClosed] = useState(false);
 
   useEffect(() => {
     api.get("/auth/me").then((r) => {
@@ -26,6 +27,7 @@ export default function Closing() {
       });
     });
     api.get("/products").then((r) => setProducts(r.data));
+    api.get("/closings/my-status").then((r) => setAlreadyClosed(r.data.done));
     loadHistory();
   }, []);
 
@@ -50,12 +52,14 @@ export default function Closing() {
   const selisih = moneyIn - totals.omzet;
 
   const submit = async () => {
+    if (alreadyClosed) return toast.error("Anda sudah melakukan closing untuk hari ini");
     const items = Object.entries(closing).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, closing_qty: Number(v) }));
     if (items.length === 0) return toast.error("Isi minimal 1 sisa stok");
     if (cash === "" || qris === "" || operational === "") return toast.error("Total Cash, QRIS & Biaya Operasional wajib diisi (isi 0 jika tidak ada)");
     try {
       const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: Number(operational) || 0 });
       toast.success(`Closing tersimpan. Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
+      setAlreadyClosed(true);
       setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");
     } catch (e) { toast.error(apiErr(e)); }
   };
@@ -120,8 +124,11 @@ export default function Closing() {
                 <div className="mt-3"><span className="text-white/70 text-xs uppercase tracking-wider">Omzet Hari Berjalan</span><div className="font-head text-2xl font-extrabold" data-testid="closing-omzet">{rp(totals.omzet)}</div></div>
                 <div className="text-white/70 text-xs mt-2">Rincian profit &amp; selisih hanya bisa dilihat Owner.</div>
               </div>
-              <div className="mt-4 pt-4 border-t border-white/20 flex justify-end">
-                <button data-testid="submit-closing-btn" onClick={submit} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors">Simpan Closing</button>
+              <div className="mt-4 pt-4 border-t border-white/20">
+                {alreadyClosed && <div data-testid="already-closed-msg" className="text-sm font-medium text-white bg-white/15 rounded-md px-3 py-2 mb-3">Anda sudah melakukan closing untuk hari ini</div>}
+                <div className="flex justify-end">
+                  <button data-testid="submit-closing-btn" onClick={submit} disabled={alreadyClosed} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{alreadyClosed ? "Sudah Closing Hari Ini" : "Kirim Closing"}</button>
+                </div>
               </div>
             </div>
           </div>

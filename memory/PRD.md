@@ -128,6 +128,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Filter Refill & Restok**: filter Pilih Tanggal (semua role) + filter Pilih Cabang (Owner & Admin Gudang saja), client-side by `created_at`/`branch_id`. Tombol Reset + empty-state.
 - **Form PO ke Supplier** (`/supplier-po`, Owner & Admin Gudang): Tanggal PO, Supplier, semua SKU + sisa stok gudang, kolom QTY PO (satuan slop, boleh pecahan), subtotal = QTY×harga beli/bks×10, estimasi Total PO di bawah. **Tidak disimpan ke sistem** — Export Excel (CSV) & Cetak PDF (window.print), cetakan hanya menampilkan No, Nama Produk, QTY PO (tanpa detail keuangan). Kalkulasi terverifikasi (1,5 slop×Rp10.000×10 = Rp150.000).
 
+## Implemented (2026-06 — update 18: Validasi closing 1×/hari per akun)
+- **Batasan closing**: satu akun staff hanya bisa closing **1× per hari** (di-scope per akun via `created_by_id`, fallback `created_by`). Akun staff lain di cabang yang sama tetap bisa closing 1× di tanggal yang sama.
+- Backend: POST /closings menolak duplikat (HTTP 400 "Anda sudah melakukan closing untuk hari ini") + menyimpan `created_by_id`. Endpoint baru GET /closings/my-status → `{done, date}`.
+- Frontend Closing: tombol jadi "Kirim Closing"; saat sudah closing hari ini tombol **disable** ("Sudah Closing Hari Ini") + pesan "Anda sudah melakukan closing untuk hari ini".
+- **Terverifikasi e2e (curl, akun+cabang uji, lalu dibersihkan)**: A closing#1=200, A closing#2=400, B (akun beda, cabang sama)=200. PASS ✅.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
