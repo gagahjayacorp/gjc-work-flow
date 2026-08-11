@@ -49,9 +49,8 @@ export default function Login() {
             <span className="font-head font-extrabold text-xl">GJC Work Flow</span>
           </div>
           <h1 className="font-head text-3xl font-extrabold tracking-tight">Masuk</h1>
-          <p className="text-muted-foreground mt-1 mb-8">Login pakai akun gudang atau cabang.</p>
 
-          <label className="text-sm font-medium">Email</label>
+          <label className="text-sm font-medium mt-8 block">Email</label>
           <input data-testid="email-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
             className="mt-1 mb-4 w-full h-11 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" placeholder="email@contoh.com" />
 
@@ -63,12 +62,6 @@ export default function Login() {
             className="w-full h-11 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">
             {loading ? "Memproses..." : "Masuk"}
           </button>
-
-          <div className="mt-8 text-xs text-muted-foreground border-t border-border pt-4 space-y-1">
-            <p className="font-semibold text-slate-500">Akun demo:</p>
-            <p>Admin: gagahjayacorp@gmail.com / gudang123</p>
-            <p>Cabang: cabang1@gagahjaya.com / cabang123</p>
-          </div>
         </form>
       </div>
     </div>
