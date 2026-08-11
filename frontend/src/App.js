@@ -27,6 +27,7 @@ import FinancePage from "@/pages/FinancePage";
 import PurchasesPage from "@/pages/PurchasesPage";
 import FinanceReport from "@/pages/FinanceReport";
 import PriceList from "@/pages/PriceList";
+import SupplierPO from "@/pages/SupplierPO";
 
 const WH = ["owner", "warehouse_admin"];
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -50,7 +51,9 @@ function App() {
           <Route path="/restock" element={page(<RestokPage />, ALL)} />
           <Route path="/restock/:id" element={page(<RestokDetail />, ALL)} />
           <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
-          <Route path="/price-list" element={page(<PriceList />, ["owner", "warehouse_admin", "branch_staff"])} />          <Route path="/branch-stock" element={page(<BranchStock />, ["owner", "branch_staff"])} />
+          <Route path="/price-list" element={page(<PriceList />, ["owner", "warehouse_admin", "branch_staff"])} />
+          <Route path="/supplier-po" element={page(<SupplierPO />, WH)} />
+          <Route path="/branch-stock" element={page(<BranchStock />, ["owner", "branch_staff"])} />
           <Route path="/warehouse" element={page(<WarehouseStock />, WH)} />
           <Route path="/inbound" element={page(<Inbound />, WH)} />
           <Route path="/products" element={page(<Products />, WH)} />

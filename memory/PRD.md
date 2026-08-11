@@ -124,6 +124,10 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Fix rincian laporan**: Restok Pagi dulu diam-diam tergabung ke kolom "Stok Awal". Kini closing menyimpan `restocked` terpisah; opening = sisa closing kemarin murni. Laporan Profit & tabel Barang Minus menampilkan kolom terpisah dengan urutan: **Stok Awal → Restok → Total Refill → Sisa Fisik → Terjual**. Rumus koreksi closing (edit Owner) ikut menghitung restok.
 - **Terverifikasi 1 siklus penuh (curl e2e, produk+cabang+staff uji, lalu dibersihkan)**: inbound 10 slop→100 bks; opening 20 + restok 30 + refill (10+15=25) − sisa 5 = **terjual 70**, omzet Rp1.050.000. Stok gudang terpotong tepat (100−30−10−15=45). Semua PASS ✅.
 
+## Implemented (2026-06 — update 17: Filter tanggal/cabang Refill+Restok, Form PO Supplier)
+- **Filter Refill & Restok**: filter Pilih Tanggal (semua role) + filter Pilih Cabang (Owner & Admin Gudang saja), client-side by `created_at`/`branch_id`. Tombol Reset + empty-state.
+- **Form PO ke Supplier** (`/supplier-po`, Owner & Admin Gudang): Tanggal PO, Supplier, semua SKU + sisa stok gudang, kolom QTY PO (satuan slop, boleh pecahan), subtotal = QTY×harga beli/bks×10, estimasi Total PO di bawah. **Tidak disimpan ke sistem** — Export Excel (CSV) & Cetak PDF (window.print), cetakan hanya menampilkan No, Nama Produk, QTY PO (tanpa detail keuangan). Kalkulasi terverifikasi (1,5 slop×Rp10.000×10 = Rp150.000).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
