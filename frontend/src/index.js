@@ -21,3 +21,11 @@ root.render(
     </QueryClientProvider>
   </React.StrictMode>,
 );
+
+// Daftarkan service worker pembersih (kill-switch) untuk mematikan redirect
+// yang terjebak dari Service Worker lama di HP pengguna.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("/service-worker.js").catch(function () {});
+  });
+}
