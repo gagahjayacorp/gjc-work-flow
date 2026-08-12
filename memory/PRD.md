@@ -145,6 +145,14 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Tabel per cabang (Cash, QRIS, Uang Masuk, HPP, Diskon, Operasional, Nett Profit) + baris TOTAL + kartu total periode.
 - **Terverifikasi e2e (2 cabang uji, lalu dibersihkan)**: A (180rb−120rb hpp−5rb disc−10rb ops)=Rp45.000 ✓; B (100rb−120rb hpp)=−Rp20.000 ✓; filter per cabang=1 row ✓. PASS ALL.
 
+## Implemented (2026-06 — update 21: Fix redirect ke app.emergent.sh di HP)
+- **Root cause**: Service Worker/PWA lama yang ter-cache di HP me-redirect ke domain platform (incognito normal karena tanpa SW/cache).
+- **Fix (terverifikasi testing agent iter_15, 100%)**:
+  1. Script pembersih di `index.html` (paling atas <head>): unregister semua Service Worker + hapus semua Cache API pada setiap load — perangkat yang terdampak otomatis pulih setelah 1× buka.
+  2. `manifest.json` v=4: `start_url` & `scope` dikunci ke `https://stock-tracker-2200.emergent.host/`, display standalone, name "GJC Work Flow".
+  3. Cookie sesi backend `samesite="lax"` + `secure=True` (set & delete) — auth tetap jalan (login persist, /me=200). Catatan: edge proxy preview menulis ulang jadi `None; Partitioned` (normal untuk preview).
+- Script platform `emergent-main.js` TIDAK dihapus (berjalan juga di incognito → bukan penyebab redirect). Untuk hal platform, support arahkan email ke support@emergent.sh.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

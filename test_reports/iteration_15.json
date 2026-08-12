@@ -1,0 +1,28 @@
+{
+  "summary": "Regression test for SameSite=lax cookie change + SW cleanup + manifest. All 8 backend pytest cases passed (login, /me, /products, /dashboard, logout, wrong password, manifest.json, index.html SW cleanup). Frontend smoke on preview URL: root renders login without off-domain redirect, Owner login succeeds, lands on dashboard ('Halo, Owner'), session persists after full reload, no redirect to app.emergent.sh. Mobile viewport (390x844) also confirmed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard", "issues": ["Recharts warning: 'width(-1)/height(-1) of chart should be greater than 0' — chart container has no computed size on initial mobile render. Non-blocking but noisy in console."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_auth_cookie_regression.py",
+    "/app/test_reports/pytest/auth_cookie_regression.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py is 1516 lines — recommend splitting into routers (auth, products, dashboard, closing, refill) for maintainability.",
+    "set_auth_cookies uses samesite='lax' + secure=True which is correct for same-site preview and production; note edge proxy rewrites this to 'None; Partitioned' in preview which is expected."
+  ],
+  "updated_files": ["/app/backend/tests/test_auth_cookie_regression.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (login+persist+no-redirect)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com / gudang123 (read from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None — production data preserved, no writes performed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "The cookie samesite change to 'lax' does not break auth end-to-end in preview. Manifest served at /manifest.json (200, name=GJC Work Flow, display=standalone, start_url=https://stock-tracker-2200.emergent.host/). Root index.html contains serviceWorker.getRegistrations() unregister and caches cleanup script. Production redirect-to-app.emergent.sh cannot be reproduced in preview; only devices with cached SW/PWA install would still see it until they hit the cleanup script once.",
+  "rca of the issue": "Original bug: mobile users installed/visited earlier PWA whose SW cached a redirect/manifest pointing at app.emergent.sh. Fix now in place: (1) index.html top-of-head inline script unregisters all SWs and clears caches on every load; (2) manifest.json v=4 locked to correct emergent.host origin; (3) cookie samesite change is orthogonal to the redirect bug and verified not to regress auth."
+}

@@ -180,8 +180,8 @@ class ClosingEditBody(BaseModel):
 def set_auth_cookies(response: Response, uid: str, email: str):
     at = create_access_token(uid, email)
     rt = create_refresh_token(uid)
-    response.set_cookie("access_token", at, httponly=True, secure=True, samesite="none", max_age=43200, path="/")
-    response.set_cookie("refresh_token", rt, httponly=True, secure=True, samesite="none", max_age=604800, path="/")
+    response.set_cookie("access_token", at, httponly=True, secure=True, samesite="lax", max_age=43200, path="/")
+    response.set_cookie("refresh_token", rt, httponly=True, secure=True, samesite="lax", max_age=604800, path="/")
 
 def public_user(user: dict) -> dict:
     return {"id": str(user["_id"]) if "_id" in user else user.get("id"), "email": user["email"], "name": user["name"], "role": user["role"], "branch_id": user.get("branch_id"), "branch_name": user.get("branch_name")}
@@ -197,8 +197,8 @@ async def login(body: LoginBody, response: Response):
 
 @api.post("/auth/logout")
 async def logout(response: Response):
-    response.delete_cookie("access_token", path="/")
-    response.delete_cookie("refresh_token", path="/")
+    response.delete_cookie("access_token", path="/", samesite="lax", secure=True)
+    response.delete_cookie("refresh_token", path="/", samesite="lax", secure=True)
     return {"ok": True}
 
 @api.get("/auth/me")

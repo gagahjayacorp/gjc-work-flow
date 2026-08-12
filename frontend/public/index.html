@@ -26,12 +26,29 @@
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3" />
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=3" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
-        <link rel="manifest" href="/manifest.json?v=3" />
+        <link rel="manifest" href="/manifest.json?v=4" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="GJC Work Flow" />
         <meta name="application-name" content="GJC Work Flow" />
+        <script>
+            // Bersihkan Service Worker & cache lama (mencegah redirect ke domain platform di HP)
+            (function () {
+                try {
+                    if ("serviceWorker" in navigator) {
+                        navigator.serviceWorker.getRegistrations().then(function (regs) {
+                            regs.forEach(function (r) { r.unregister(); });
+                        }).catch(function () {});
+                    }
+                    if (window.caches && caches.keys) {
+                        caches.keys().then(function (keys) {
+                            keys.forEach(function (k) { caches.delete(k); });
+                        }).catch(function () {});
+                    }
+                } catch (e) {}
+            })();
+        </script>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>

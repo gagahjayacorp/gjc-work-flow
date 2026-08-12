@@ -1,4 +1,5 @@
 {
+  "id": "https://stock-tracker-2200.emergent.host/",
   "short_name": "GJC Work Flow",
   "name": "GJC Work Flow",
   "description": "Monitoring pergerakan barang Gagah Jaya — gudang & cabang.",
@@ -8,7 +9,8 @@
     { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
     { "src": "apple-touch-icon.png", "type": "image/png", "sizes": "180x180" }
   ],
-  "start_url": ".",
+  "start_url": "https://stock-tracker-2200.emergent.host/",
+  "scope": "https://stock-tracker-2200.emergent.host/",
   "display": "standalone",
   "theme_color": "#c52036",
   "background_color": "#ffffff"
