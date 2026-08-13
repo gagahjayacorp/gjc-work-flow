@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { apiErr } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, StatusBadge, rp } from "@/components/ui-kit";
-import { Plus, Sun, CaretRight } from "@phosphor-icons/react";
+import { Plus, Sun, CaretRight, Trash } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 
 export default function RestokPage() {
-  const { isWarehouse } = useAuth();
+  const { isWarehouse, user } = useAuth();
   const nav = useNavigate();
   const [list, setList] = useState([]);
   const [filter, setFilter] = useState("");
@@ -24,22 +25,55 @@ export default function RestokPage() {
   const [saving, setSaving] = useState(false);
   const [dateFilter, setDateFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
+  const loadedRef = useRef(false);
+
+  const draftKey = user && user.id ? `restock_draft_${user.id}` : null;
 
   const load = () => api.get("/restocks", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [filter]);
-  useEffect(() => { if (isWarehouse) api.get("/branches").then((r) => setBranches(r.data)); }, [isWarehouse]);
+  // Selalu muat daftar cabang (tidak digantung pada timing isWarehouse)
+  useEffect(() => { api.get("/branches").then((r) => setBranches(r.data)).catch(() => {}); }, []);
 
-  const visibleList = list.filter((r) =>
-    (!dateFilter || (r.created_at || "").slice(0, 10) === dateFilter) &&
-    (!branchFilter || r.branch_id === branchFilter));
+  const fetchPrefill = async (bid) => {
+    try { const r = await api.get(`/restocks/prefill/${bid}`); setPrefill(r.data); }
+    catch (e) { toast.error(apiErr(e)); }
+  };
 
-  const openNew = () => { setBranchId(""); setPrefill(null); setQty({}); setNote(""); setSearch(""); setPriceFilter(""); setOnlyFilled(false); setOpen(true); };
+  // Muat draft yang tersimpan (agar tidak reset saat admin keluar-masuk aplikasi)
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.branchId) { setBranchId(d.branchId); fetchPrefill(d.branchId); }
+        if (d.note != null) setNote(d.note);
+        if (d.qty) setQty(d.qty);
+      }
+    } catch (e) { /* draft rusak, abaikan */ }
+    loadedRef.current = true;
+  }, [draftKey]);
+
+  // Auto-save draft
+  useEffect(() => {
+    if (!draftKey || !loadedRef.current) return;
+    const hasData = branchId || (note && note.length) || Object.values(qty).some((v) => v !== "" && v != null && Number(v) > 0);
+    if (hasData) localStorage.setItem(draftKey, JSON.stringify({ branchId, note, qty }));
+    else localStorage.removeItem(draftKey);
+  }, [branchId, note, qty, draftKey]);
+
+  const openNew = () => { setSearch(""); setPriceFilter(""); setOnlyFilled(false); setOpen(true); };
 
   const pickBranch = async (bid) => {
     setBranchId(bid); setPrefill(null); setQty({});
     if (!bid) return;
-    try { const r = await api.get(`/restocks/prefill/${bid}`); setPrefill(r.data); }
-    catch (e) { toast.error(apiErr(e)); }
+    await fetchPrefill(bid);
+  };
+
+  const clearForm = () => {
+    setBranchId(""); setPrefill(null); setQty({}); setNote("");
+    if (draftKey) localStorage.removeItem(draftKey);
+    toast.success("Form dibersihkan");
   };
 
   const submit = async () => {
@@ -50,9 +84,15 @@ export default function RestokPage() {
     try {
       await api.post("/restocks", { branch_id: branchId, note, items });
       toast.success("Restok dikirim untuk serah terima ke cabang");
+      if (draftKey) localStorage.removeItem(draftKey);
+      setBranchId(""); setPrefill(null); setQty({}); setNote("");
       setOpen(false); load();
     } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
   };
+
+  const visibleList = list.filter((r) =>
+    (!dateFilter || (r.created_at || "").slice(0, 10) === dateFilter) &&
+    (!branchFilter || r.branch_id === branchFilter));
 
   const filters = [["", "Semua"], ["shipped", "Serah Terima"], ["disputed", "Perlu Adjust"], ["completed", "Selesai"]];
   const rows = (prefill?.products || [])
@@ -120,7 +160,7 @@ export default function RestokPage() {
                 </select>
                 <label className="flex items-center gap-1.5 text-sm cursor-pointer whitespace-nowrap"><input data-testid="restock-only-filled" type="checkbox" checked={onlyFilled} onChange={(e) => setOnlyFilled(e.target.checked)} /> Hanya yang diisi</label>
               </div>
-              <p className="text-xs text-muted-foreground">Sisa stok semalam diambil dari closing terakhir cabang{prefill.last_closing_date ? ` (${prefill.last_closing_date})` : " (belum ada closing)"}.</p>
+              <p className="text-xs text-muted-foreground">Sisa stok semalam diambil dari closing terakhir cabang{prefill.last_closing_date ? ` (${prefill.last_closing_date})` : " (belum ada closing)"}. Data isian tersimpan otomatis di perangkat ini.</p>
               <div className="max-h-80 overflow-y-auto border border-border rounded-md">
                 <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Sisa Semalam)</span><span className="w-20 text-right">Qty Kirim</span></div>
                 {rows.map((p) => (
@@ -133,7 +173,24 @@ export default function RestokPage() {
               </div>
             </>
           )}
-          <DialogFooter><button data-testid="submit-restock-btn" onClick={submit} disabled={saving || !prefill} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Mengirim..." : "Kirim ke Cabang"}</button></DialogFooter>
+          <DialogFooter className="flex items-center justify-between sm:justify-between gap-2">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <button data-testid="restock-clear-form-btn" className="h-10 px-3 rounded-md border border-red-200 text-red-600 text-sm font-medium flex items-center gap-1.5 hover:bg-red-50 transition-colors"><Trash size={15} weight="bold" /> Bersihkan Form</button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Bersihkan Form?</AlertDialogTitle>
+                  <AlertDialogDescription>Apakah Anda yakin ingin menghapus semua data yang sudah diisi?</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel data-testid="restock-clear-cancel">Batal</AlertDialogCancel>
+                  <AlertDialogAction data-testid="restock-clear-confirm" onClick={clearForm} className="bg-red-600 hover:bg-red-700">Ya, Hapus</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+            <button data-testid="submit-restock-btn" onClick={submit} disabled={saving || !prefill} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Mengirim..." : "Kirim ke Cabang"}</button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

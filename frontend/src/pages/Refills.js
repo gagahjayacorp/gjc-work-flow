@@ -22,6 +22,7 @@ export default function Refills() {
   const [branches, setBranches] = useState([]);
   const [dateFilter, setDateFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const load = () => api.get("/refills", { params: filter ? { status: filter } : {} }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [filter]);
@@ -39,13 +40,15 @@ export default function Refills() {
     (!branchFilter || r.branch_id === branchFilter));
 
   const submit = async () => {
+    if (submitting) return;
     const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, requested_qty: Number(v) }));
     if (items.length === 0) return toast.error("Isi minimal 1 barang");
+    setSubmitting(true);
     try {
       await api.post("/refills", { note, items });
       toast.success("Request refill diajukan ke gudang");
       setOpen(false); setNote(""); setQty({}); load();
-    } catch (e) { toast.error(apiErr(e)); }
+    } catch (e) { toast.error(apiErr(e)); } finally { setSubmitting(false); }
   };
 
   const filteredProducts = products
@@ -121,7 +124,7 @@ export default function Refills() {
               );
             })}
           </div>
-          <DialogFooter><button data-testid="submit-refill-btn" onClick={submit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Ajukan ke Gudang</button></DialogFooter>
+          <DialogFooter><button data-testid="submit-refill-btn" onClick={submit} disabled={submitting} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60 disabled:cursor-not-allowed">{submitting ? "Mengirim..." : "Ajukan ke Gudang"}</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
