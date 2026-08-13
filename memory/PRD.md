@@ -153,6 +153,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
   3. Cookie sesi backend `samesite="lax"` + `secure=True` (set & delete) — auth tetap jalan (login persist, /me=200). Catatan: edge proxy preview menulis ulang jadi `None; Partitioned` (normal untuk preview).
 - Script platform `emergent-main.js` TIDAK dihapus (berjalan juga di incognito → bukan penyebab redirect). Untuk hal platform, support arahkan email ke support@emergent.sh.
 
+## Implemented (2026-06 — update 22: Audit stok + fix sinkronisasi revisi closing)
+- **BUG FIX (kritis)**: `edit_closing` (Owner "Koreksi Data", PUT /closings/{id}) sebelumnya TIDAK menyinkronkan stok cabang — stok tetap di angka closing pertama. Sekarang memanggil `set_branch_stock` per item → stok cabang mengikuti angka revisi terbaru.
+- **Audit hasil**: formula `Terjual = Stok Awal + Refill + Restok − Sisa Fisik` & `Stok Akhir(cabang)=Sisa Fisik` konsisten di semua sektor; Net Profit (per-closing & laporan) otomatis dihitung ulang pasca revisi (omzet/diskon/operasional); semua transaksi pakai `uuid4` (closing/refill/restock/direct_sale/inbound); refill double-submit sudah dijaga.
+- **Terverifikasi (curl e2e, data uji dibersihkan)**: closing sisa10→stok cabang 10; revisi Owner sisa4→stok cabang **4** (sinkron), sold 20→26, omzet 260rb, net per-closing 96rb, laporan net profit cash-based 36rb. PASS ALL.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

@@ -888,6 +888,8 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         it["omzet"] = it["sold"] * price
         it["hpp"] = it["sold"] * cost
         it["gross_profit"] = it["omzet"] - it["hpp"]
+        # Sinkronisasi ulang stok cabang ke angka revisi terbaru (bukan closing pertama)
+        await set_branch_stock(c["branch_id"], it["product_id"], it["closing"])
         total_sold += it["sold"]
         total_omzet += it["omzet"]
         total_hpp += it["hpp"]

@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 17 — Independently confirmed the Owner Closing Revision -> Branch Stock Sync fix. Backend pytest 4/4 passed against the preview URL. (1) Owner PUT /api/closings/{cid}: seeded synthetic closing on cabang-1 with TEST_ product (opening=30, initial closing=10, sold=20, cash=150k, qris=50k, ops=5k, disc=0). Pre-revision GET /branch-stock/branch-1 -> qty=10, GET /reports/net-profit totals: sold=20, omzet=200000, hpp=120000, net_profit=75000. Owner PUT with items[{closing_qty:4}], total_cash=200000, total_qris=60000, discount=3000, operational_cost=8000 -> response recomputed: sold=26, omzet=260000, hpp=156000, gross=104000, net_profit=93000 (gross - disc - ops), edited_by/edited_at set. AFTER: GET /branch-stock/branch-1 -> qty=4 (REVISED, not 10). GET /reports/net-profit -> sold=26, omzet=260000, hpp=156000, discount=3000, operational=8000, cash=200000, qris=60000, net_profit=(260000)-(156000)-3000-8000=93000. Numbers changed vs pre (75000 -> 93000), confirming report reads live from closings. (2) Formula integrity: sold = opening + refilled + restocked - closing verified (30+0+0-4=26). (3) Unique IDs: newly created refill has uuid.UUID-parseable id; single POST /refills produced exactly 1 record (count==1 in mongo). Sanity-check on last 20 refills/restocks/closings — all have valid uuid ids. (4) Regression code-audit: create_closing still calls set_branch_stock(branch_id, ci.product_id, ci.closing_qty) inside item loop (server.py L839); edit_closing calls set_branch_stock(c['branch_id'], it['product_id'], it['closing']) at L892. All test artifacts (closing doc + branch_stock row + TEST_ product) cleaned up in fixture teardown. One refill record left in prod (Staff cabang1, note prefixed TEST_ITER17_UNIQID_*) — per instructions not deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter17_closing_revision.py",
+    "/app/test_reports/pytest/iteration_17.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "edit_closing (server.py L871-909): correct — item loop now calls set_branch_stock with revised closing_qty and totals recompute using opening+refilled+restocked-closing formula. Discount/operational fall back to prior values when not provided in payload (good for partial updates).",
+    "net_profit_report formula (L1082): (cash+qris) - hpp - discount - operational — matches spec. Uses total_hpp from closing doc which is recomputed on edit — good.",
+    "Per-closing net_profit field stored as gross - disc - ops (L902) — differs from the report-level formula (which uses cash+qris - hpp - disc - ops). These represent different concepts (gross-profit-net vs cash-net); both are exposed correctly, but consider renaming one to avoid semantic confusion.",
+    "server.py still 1518 lines — split-into-routers recommendation from prior iterations still stands.",
+    "create_closing dup guard uses date + branch + created_by_id/name — prevents accidental double-closing per staff/day (verified in edit test by using synthetic date '2099-12-31')."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter17_closing_revision.py"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "not tested (scope: backend only)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Admin Gudang gudang@gagahjaya.com/gudang123, Staff cabang1@gagahjaya.com/cabang123",
+  "seed_data_creation": "Test artifacts fully cleaned up (TEST_ product, synthetic closing doc, branch_stock row for TEST product). One refill record on cabang1 (note prefix TEST_ITER17_UNIQID_*) intentionally left as it's a real operational record per prior guidance.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Preview backend requires https (Secure cookies). Read REACT_APP_BACKEND_URL from /app/frontend/.env when env var absent. To simulate owner revision without hitting the once-per-day dup guard, seed a synthetic closing directly in mongo with a far-future date (e.g., 2099-12-31) then call PUT /api/closings/{id} — this is exactly what test_iter17_closing_revision.py does and it's safe to re-run.",
+  "rca of the issue": "N/A — the fix in edit_closing (set_branch_stock inside item loop) works as designed. Branch stock now reflects the LAST revision, and both the closing document and /reports/net-profit re-derive from the revised numbers via the shared formula."
+}
