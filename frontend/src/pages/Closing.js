@@ -149,16 +149,10 @@ export default function Closing() {
                 <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><input data-testid="diskon-partai-input" type="number" min="0" value={partai} onChange={(e) => setPartai(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
-              <div className="text-xs text-muted-foreground bg-slate-50 rounded px-3 py-2" data-testid="total-diskon">Total Diskon: <b className="text-slate-900">{rp(totalDiscount)}</b> <span className="text-[11px]">= Bundling 15k {rp((Number(bundle25) || 0) * 1000)} + Bundling 28k {rp((Number(bundle29) || 0) * 2000)} + Partai {rp(Number(partai) || 0)}</span></div>
             </div>
             <div className="bg-primary text-white rounded-md p-5 flex flex-col justify-between">
-              <div>
-                <div className="text-white/70 text-xs uppercase tracking-wider">Total Barang Terjual (qty)</div>
-                <div className="font-head text-4xl font-extrabold" data-testid="closing-total-terjual">{totals.sold}</div>
-                <div className="mt-3"><span className="text-white/70 text-xs uppercase tracking-wider">Omzet Hari Berjalan</span><div className="font-head text-2xl font-extrabold" data-testid="closing-omzet">{rp(totals.omzet)}</div></div>
-                <div className="text-white/70 text-xs mt-2">Rincian profit &amp; selisih hanya bisa dilihat Owner.</div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-white/20">
+              <div className="text-white/80 text-sm">Lengkapi semua kolom di kiri, lalu kirim closing. Rincian hasil perhitungan (diskon, barang terjual, omzet, profit) hanya bisa dilihat Owner.</div>
+              <div className="mt-4">
                 {alreadyClosed && <div data-testid="already-closed-msg" className="text-sm font-medium text-white bg-white/15 rounded-md px-3 py-2 mb-3">Anda sudah melakukan closing untuk hari ini</div>}
                 <div className="flex justify-end">
                   <button data-testid="submit-closing-btn" onClick={submit} disabled={alreadyClosed} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{alreadyClosed ? "Sudah Closing Hari Ini" : "Kirim Closing"}</button>
