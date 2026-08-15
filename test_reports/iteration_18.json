@@ -1,0 +1,29 @@
+{
+  "summary": "Iteration 18: Verified dedup_closings helper prevents double-counting across all closing-based report endpoints. Inserted 2 synthetic closings for same (branch_id, date=2099-12-31, created_by_id) into MongoDB directly (older cash=100k/qris=25k, newer cash=200k/qris=50k with edited_at). Verified GET /api/closings, GET /api/reports/net-profit, GET /api/finance/ledger all pick ONLY the newer record (not sum, not double). Also ran regression with single closing to confirm no data loss. Unit-tested the dedup_closings helper directly for tiebreak logic (edited_at > created_at, fallback to created_by when created_by_id missing, different keys retained). All 7 tests passed. All synthetic test data cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "N/A", "issue": "review request references /api/reports/audit and /api/finance/net-profit but these routes don't exist in server.py — actual dedup coverage is on /api/closings, /api/reports/net-profit, /api/reports/profit-summary, /api/reports/trend, /api/dashboard, /api/finance/ledger, /api/finance/summary (via finance_ledger)"}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter18_dedup_closings.py",
+    "/app/test_reports/pytest/iter18.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "dedup_closings helper is O(n) and correct; uses (branch_id, date, created_by_id OR created_by) as key which handles legacy docs without created_by_id.",
+    "Tiebreak uses string comparison on ISO timestamps (edited_at || created_at) — works correctly for ISO-8601 format but would break if timestamps are stored without leading zeros or mixed formats. Current codebase uses now_iso() consistently so safe.",
+    "profit-summary/trend endpoints correctly wrap db.closings.find() with dedup_closings before aggregation; verified via code inspection at lines 1077, 1111, 1129, 1187, 1217, 1256, 1337.",
+    "server.py is 1528 lines — exceeds 700-line guideline, should be split into modules (closings, finance, reports, auth) in a future refactor. Not blocking this iteration."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "N/A (skipped per request)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Staff cabang1@gagahjaya.com/cabang123",
+  "seed_data_creation": "2 synthetic closings inserted directly into MongoDB (branch cabang-1, date 2099-12-31) via pymongo, then fully cleaned up via fixture teardown (delete_many by date+branch_name label 'TEST_ITER18_BRANCH'). Verified 0 leftover docs.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Dedup logic is verified working across list, net-profit report, and finance ledger endpoints. If future changes touch dedup_closings or add new report endpoints, extend test_iter18_dedup_closings.py by injecting synthetic docs with same key and asserting endpoint returns newer-only values. Use FUTURE_DATE=2099-12-31 pattern to avoid dup-guard conflict on create_closing.",
+  "rca_of_the_issue": "Original bug: some closings existed as duplicate rows in DB (root cause likely legacy edits creating new docs instead of updating). Fix in server.py L411-419 introduces dedup_closings() that groups by (branch, date, staff) and keeps only the latest by edited_at/created_at. Applied to all 7 read paths (list, net-profit, profit-summary, trend, dashboard-staff, dashboard-owner, finance_ledger). Testing confirms: duplicated DB rows no longer inflate report totals; single-record scenarios also unaffected."
+}

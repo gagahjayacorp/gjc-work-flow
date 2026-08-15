@@ -408,6 +408,16 @@ async def adjust_branch(branch_id: str, product_id: str, delta: int):
 async def set_branch_stock(branch_id: str, product_id: str, qty: int):
     await db.branch_stock.update_one({"branch_id": branch_id, "product_id": product_id}, {"$set": {"qty": qty}}, upsert=True)
 
+def dedup_closings(docs: list) -> list:
+    """Safeguard: 1 record closing per (branch, tanggal, akun) — ambil yang paling baru."""
+    seen = {}
+    for c in docs:
+        key = (c.get("branch_id"), c.get("date"), c.get("created_by_id") or c.get("created_by"))
+        prev = seen.get(key)
+        if prev is None or (c.get("edited_at") or c.get("created_at") or "") >= (prev.get("edited_at") or prev.get("created_at") or ""):
+            seen[key] = c
+    return list(seen.values())
+
 async def product_map():
     return {p["id"]: p for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
 
@@ -1042,7 +1052,7 @@ async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = N
         q["branch_id"] = branch_id
     if date:
         q["date"] = date
-    docs = await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    docs = dedup_closings(await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000))
     if user["role"] == "branch_staff":
         # staff hanya lihat daftar tanggal closing terkirim, tanpa detail keuangan/profit
         return [{"id": c["id"], "date": c["date"], "branch_name": c.get("branch_name"),
@@ -1064,7 +1074,7 @@ async def net_profit_report(start: Optional[str] = None, end: Optional[str] = No
         q["branch_id"] = branch_id
     branches = {b["id"]: b["name"] for b in await db.branches.find({}, {"_id": 0}).to_list(200)}
     per = {}
-    async for c in db.closings.find(q):
+    for c in dedup_closings(await db.closings.find(q).to_list(5000)):
         bid = c.get("branch_id")
         a = per.setdefault(bid, {"branch_id": bid, "branch_name": c.get("branch_name") or branches.get(bid, "?"),
                                  "cash": 0.0, "qris": 0.0, "hpp": 0.0, "discount": 0.0, "operational": 0.0, "sold": 0, "omzet": 0.0, "closings": 0})
@@ -1098,7 +1108,7 @@ async def dashboard(user: dict = Depends(get_current_user)):
         pending = await db.refills.count_documents({"branch_id": bid, "status": "pending"})
         to_receive = await db.refills.count_documents({"branch_id": bid, "status": "shipped"})
         sold_today = omzet_today = profit_today = 0
-        async for c in db.closings.find({"branch_id": bid, "date": today_str()}):
+        for c in dedup_closings(await db.closings.find({"branch_id": bid, "date": today_str()}).to_list(5000)):
             sold_today += c.get("total_sold", 0); omzet_today += c.get("total_omzet", 0); profit_today += c.get("profit", 0)
         return {"role": role, "total_skus": total_skus, "branch_total": br_total, "pending_refills": pending, "to_receive": to_receive, "sold_today": sold_today}
 
@@ -1116,7 +1126,7 @@ async def dashboard(user: dict = Depends(get_current_user)):
     for s in await db.branch_stock.find({}).to_list(5000):
         stock_by_branch[s["branch_id"]] = stock_by_branch.get(s["branch_id"], 0) + s.get("qty", 0)
     today_close = {}
-    async for c in db.closings.find({"date": today_str()}):
+    for c in dedup_closings(await db.closings.find({"date": today_str()}).to_list(5000)):
         b = c["branch_id"]
         agg = today_close.setdefault(b, {"sold": 0, "omzet": 0, "profit": 0, "selisih": 0, "gross": 0, "closed": False})
         agg["sold"] += c.get("total_sold", 0); agg["omzet"] += c.get("total_omzet", 0); agg["profit"] += c.get("profit", 0); agg["selisih"] += c.get("selisih", 0); agg["gross"] += c.get("total_gross_profit", 0); agg["closed"] = True
@@ -1174,7 +1184,7 @@ async def profit_summary(user: dict = Depends(get_current_user)):
 
     async def agg(cond):
         gross = disc = ops = omzet = selisih = 0.0
-        async for c in db.closings.find(cond):
+        for c in dedup_closings(await db.closings.find(cond).to_list(5000)):
             gross += c.get("total_gross_profit", 0); disc += c.get("discount", 0); ops += c.get("operational_cost", 0); omzet += c.get("total_omzet", 0); selisih += c.get("selisih", 0)
         return gross, disc, ops, omzet, selisih
 
@@ -1204,7 +1214,7 @@ async def trend(days: int = 14, branch_id: Optional[str] = None, user: dict = De
     if branch_id:
         cond["branch_id"] = branch_id
     buckets = {}
-    async for c in db.closings.find(cond):
+    for c in dedup_closings(await db.closings.find(cond).to_list(5000)):
         d = c["date"]
         bkt = buckets.setdefault(d, {"date": d, "omzet": 0, "gross_profit": 0, "net_profit": 0, "selisih": 0})
         bkt["omzet"] += c.get("total_omzet", 0); bkt["gross_profit"] += c.get("total_gross_profit", 0); bkt["net_profit"] += c.get("profit", 0); bkt["selisih"] += c.get("selisih", 0)
@@ -1243,7 +1253,7 @@ async def get_opening_balance() -> float:
 async def finance_ledger():
     """Unified money-in / money-out ledger from all sources."""
     entries = []
-    async for c in db.closings.find({}):
+    for c in dedup_closings(await db.closings.find({}).to_list(5000)):
         cash = c.get("total_cash") or 0
         qris = c.get("total_qris") or 0
         amt = cash + qris
@@ -1324,7 +1334,7 @@ async def finance_ledger_report(month: Optional[str] = None, user: dict = Depend
     total_in = sum(e["amount"] for e in entries if e["type"] == "in")
     total_out = sum(e["amount"] for e in entries if e["type"] == "out")
     disc = {"bundling_15_qty": 0, "bundling_15": 0, "bundling_28_qty": 0, "bundling_28": 0, "partai": 0, "total": 0}
-    async for c in db.closings.find({}):
+    for c in dedup_closings(await db.closings.find({}).to_list(5000)):
         d = c.get("date") or ""
         if month and not d.startswith(month):
             continue

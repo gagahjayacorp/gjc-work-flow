@@ -158,6 +158,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Audit hasil**: formula `Terjual = Stok Awal + Refill + Restok − Sisa Fisik` & `Stok Akhir(cabang)=Sisa Fisik` konsisten di semua sektor; Net Profit (per-closing & laporan) otomatis dihitung ulang pasca revisi (omzet/diskon/operasional); semua transaksi pakai `uuid4` (closing/refill/restock/direct_sale/inbound); refill double-submit sudah dijaga.
 - **Terverifikasi (curl e2e, data uji dibersihkan)**: closing sisa10→stok cabang 10; revisi Owner sisa4→stok cabang **4** (sinkron), sold 20→26, omzet 260rb, net per-closing 96rb, laporan net profit cash-based 36rb. PASS ALL.
 
+## Implemented (2026-06 — update 23: Fix duplikasi closing di laporan)
+- **BUG FIX (kritis)**: data closing per (cabang, tanggal, akun) yang punya >1 record di DB terbaca dobel di laporan → total omzet/cash/QRIS/profit berlipat. Ditambahkan helper `dedup_closings` (server.py L411-419): grup per (branch_id, date, created_by_id||created_by), ambil record TERBARU (edited_at||created_at terbesar).
+- Dipakai di 8 jalur baca: GET /closings, /reports/net-profit, /reports/profit-summary, /reports/trend, dashboard staff & owner, /finance/ledger, saldo usaha utama.
+- **Terverifikasi testing_agent iterasi 18 (100%, 7 tes)**: 2 record sintetis (cash 100k lama vs 200k baru, date 2099-12-31) → laporan hanya pakai 200k (bukan 300k/dobel); skenario normal tidak ada data hilang. Data uji dibersihkan.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
