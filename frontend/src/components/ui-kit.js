@@ -33,6 +33,7 @@ export function StatCard({ label, value, icon: Icon, tone = "default" }) {
 
 const STATUS = {
   pending: { label: "Menunggu Gudang", cls: "bg-amber-100 text-amber-800" },
+  prepared: { label: "Disiapkan", cls: "bg-indigo-100 text-indigo-800" },
   shipped: { label: "Serah Terima", cls: "bg-blue-100 text-blue-800" },
   disputed: { label: "Perlu Adjust", cls: "bg-orange-100 text-orange-800" },
   completed: { label: "Selesai", cls: "bg-green-100 text-green-800" },

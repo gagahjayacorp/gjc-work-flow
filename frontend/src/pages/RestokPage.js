@@ -83,7 +83,7 @@ export default function RestokPage() {
     setSaving(true);
     try {
       await api.post("/restocks", { branch_id: branchId, note, items });
-      toast.success("Restok dikirim untuk serah terima ke cabang");
+      toast.success("Restok disiapkan. Menunggu konfirmasi terima dari cabang.");
       if (draftKey) localStorage.removeItem(draftKey);
       setBranchId(""); setPrefill(null); setQty({}); setNote("");
       setOpen(false); load();
@@ -94,7 +94,7 @@ export default function RestokPage() {
     (!dateFilter || (r.created_at || "").slice(0, 10) === dateFilter) &&
     (!branchFilter || r.branch_id === branchFilter));
 
-  const filters = [["", "Semua"], ["shipped", "Serah Terima"], ["disputed", "Perlu Adjust"], ["completed", "Selesai"]];
+  const filters = [["", "Semua"], ["prepared", "Disiapkan"], ["disputed", "Perlu Adjust"], ["completed", "Selesai"]];
   const rows = (prefill?.products || [])
     .filter((p) => p.name.toLowerCase().includes(search.toLowerCase())
       && (priceFilter === "" || (p.price || 0) === Number(priceFilter))
@@ -102,8 +102,8 @@ export default function RestokPage() {
 
   return (
     <div>
-      <PageHeader title="Restok Pagi" subtitle={isWarehouse ? "Kirim stok pajangan pagi ke cabang. Cabang tinggal konfirmasi terima — tanpa perlu request." : "Konfirmasi barang restok pagi yang dikirim gudang."}
-        action={isWarehouse && <button data-testid="new-restock-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Restok Baru</button>} />
+      <PageHeader title="Restok Pagi" subtitle={isWarehouse ? "Siapkan stok pajangan untuk cabang. Stok gudang & cabang baru berubah saat cabang konfirmasi terima (besok pagi)." : "Konfirmasi barang restok pagi yang sudah disiapkan gudang."}
+        action={isWarehouse && <button data-testid="new-restock-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Siapkan Restok</button>} />
 
       <div className="flex flex-wrap gap-2 mb-4">
         {filters.map(([v, l]) => (
@@ -128,7 +128,7 @@ export default function RestokPage() {
             <span className="h-10 w-10 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><Sun size={20} weight="bold" /></span>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap"><span className="font-semibold">{r.branch_name}</span><StatusBadge status={r.status} /></div>
-              <div className="text-xs text-muted-foreground mt-0.5">{r.items.length} barang • dikirim {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}</div>
+              <div className="text-xs text-muted-foreground mt-0.5">{r.items.length} barang • disiapkan {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}</div>
             </div>
             <CaretRight size={18} className="text-muted-foreground shrink-0" />
           </button>
@@ -139,7 +139,7 @@ export default function RestokPage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-3xl w-[95vw] grid-cols-[minmax(0,1fr)]">
-          <DialogHeader><DialogTitle>Restok Pagi Baru</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Siapkan Restok Pagi</DialogTitle></DialogHeader>
           <div className="grid sm:grid-cols-2 gap-3">
             <div><label className="text-sm font-medium">Cabang Tujuan</label>
               <select data-testid="restock-branch-select" value={branchId} onChange={(e) => pickBranch(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
@@ -189,7 +189,7 @@ export default function RestokPage() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
-            <button data-testid="submit-restock-btn" onClick={submit} disabled={saving || !prefill} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Mengirim..." : "Kirim ke Cabang"}</button>
+            <button data-testid="submit-restock-btn" onClick={submit} disabled={saving || !prefill} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan & Siapkan"}</button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

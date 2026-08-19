@@ -736,9 +736,9 @@ async def create_restock(body: RestockCreateBody, user: dict = Depends(get_curre
     if not items:
         raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty kirim")
     doc = {"id": str(uuid.uuid4()), "kind": "restock", "branch_id": body.branch_id, "branch_name": br["name"],
-           "note": body.note or "", "items": items, "status": "shipped",
-           "created_by": user["name"], "created_at": now_iso(), "ship_date": today_str(),
-           "history": [{"status": "shipped", "by": user["name"], "at": now_iso(), "note": body.note or ""}]}
+           "note": body.note or "", "items": items, "status": "prepared",
+           "created_by": user["name"], "created_at": now_iso(), "prepared_date": today_str(),
+           "history": [{"status": "prepared", "by": user["name"], "at": now_iso(), "note": body.note or ""}]}
     await db.restocks.insert_one(doc)
     doc.pop("_id", None)
     return doc
@@ -767,15 +767,15 @@ async def reship_restock(rid: str, body: RestockReShipBody, user: dict = Depends
     r = await db.restocks.find_one({"id": rid})
     if not r:
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
-    if r["status"] not in ("shipped", "disputed"):
+    if r["status"] not in ("prepared", "shipped", "disputed"):
         raise HTTPException(status_code=400, detail="Restok tidak bisa diubah")
     ship_map = {i.product_id: i.shipped_qty for i in body.items}
     for it in r["items"]:
         if it["product_id"] in ship_map:
             it["shipped_qty"] = ship_map[it["product_id"]]
     hist = r.get("history", [])
-    hist.append({"status": "shipped", "by": user["name"], "at": now_iso(), "note": body.note or ""})
-    await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "shipped", "history": hist}})
+    hist.append({"status": "prepared", "by": user["name"], "at": now_iso(), "note": body.note or ""})
+    await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "prepared", "history": hist}})
     return await db.restocks.find_one({"id": rid}, {"_id": 0})
 
 @api.put("/restocks/{rid}/receive")
@@ -786,8 +786,8 @@ async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depen
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
     if r["branch_id"] != user["branch_id"]:
         raise HTTPException(status_code=403, detail="Akses ditolak")
-    if r["status"] != "shipped":
-        raise HTTPException(status_code=400, detail="Barang belum dikirim gudang")
+    if r["status"] not in ("prepared", "shipped"):
+        raise HTTPException(status_code=400, detail="Barang belum disiapkan gudang")
     rec_map = {i.product_id: i.received_qty for i in body.items}
     for it in r["items"]:
         it["received_qty"] = rec_map.get(it["product_id"], 0)
@@ -798,6 +798,10 @@ async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depen
         hist.append({"status": "disputed", "by": user["name"], "at": now_iso(), "note": body.note})
         await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
     else:
+        eff_date = today_str()
+        closed = await db.closings.find_one({"branch_id": r["branch_id"], "date": eff_date})
+        if closed:
+            raise HTTPException(status_code=400, detail="Cabang ini sudah membuat closing untuk hari ini. Konfirmasi terima restok besok pagi agar stok awal besok terhitung benar & tidak mengubah closing yang sudah tersimpan.")
         for it in r["items"]:
             qty = it.get("received_qty") or 0
             if qty > 0:

@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 19 backend testing — verified two-phase restock flow (prepared → completed), closing-guard on confirm, dispute/reship, and closing regression. All 5 pytest tests PASS. Cleanup verified: no synthetic branch/user/product/restock/closing residue remains.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter19_prepared_restock.py",
+    "/app/test_reports/pytest/iter19.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py receive_restock (line 789): masih menerima status 'shipped' selain 'prepared' → toleransi record lama OK, tapi status 'shipped' tidak lagi dihasilkan create_restock; pertimbangkan migrasi data lama atau dokumentasi jelas.",
+    "server.py create_restock (L738-741): field 'requested_qty' selalu = shipped_qty; jika ke depan ada perbedaan (request vs actual ship) sebaiknya dipisah pada model.",
+    "reship_restock (L764): tidak mengembalikan stok gudang bila sebelumnya 'shipped' pernah mengurangi stok — di flow baru tidak jadi masalah karena 'prepared' tidak mengurangi stok, namun jika ada record lama berstatus 'shipped' pra-perubahan, reship bisa menghasilkan inkonsistensi (perlu diverifikasi apakah dataset produksi punya restok lama status 'shipped')."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter19_prepared_restock.py (new)"
+  ],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "not tested (per request)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Gudang gudang@gagahjaya.com/gudang123 (from /app/memory/test_credentials.md context)",
+  "seed_data_creation": "Created synthetic branch TEST_BR_<tag>, staff test_staff_<tag>@test.local, 2 test products (category=TEST), 1 inbound seed. ALL cleaned in teardown; verified via mongo query — no residue.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration 19 verified: (1) POST /api/restocks returns status='prepared' + prepared_date=today, stok gudang & cabang tidak berubah. (2) PUT /api/restocks/{id}/receive action=confirm memindahkan received_qty (bukan shipped_qty), completed_date=today. (3) Guard: jika ada closing untuk (branch_id, date=today) → HTTP 400 dengan pesan mengandung 'sudah membuat closing untuk hari ini'; stok tidak berubah, status tetap 'prepared'. (4) Dispute→reship kembalikan status ke 'prepared'; confirm ulang OK setelah closing dihapus. (5) Regresi closing: item.restocked = total received_qty dari restocks status 'completed' completed_date=today; opening = current - refilled - restocked (tanpa double count). Test file reusable: /app/backend/tests/test_iter19_prepared_restock.py.",
+  "rca of the issue": "N/A — no bug found; requirement implementation is verified correct."
+}

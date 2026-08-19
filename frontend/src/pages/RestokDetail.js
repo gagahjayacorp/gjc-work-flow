@@ -42,7 +42,7 @@ export default function RestokDetail() {
   };
 
   const adminCanShip = isWarehouse && r.status === "disputed";
-  const staffCanReceive = !isWarehouse && r.status === "shipped";
+  const staffCanReceive = !isWarehouse && r.status === "prepared";
   const adminCanCorrect = isWarehouse && r.status === "completed";
   const editable = adminCanShip || staffCanReceive || correcting;
   const startCorrect = () => { const v = {}; r.items.forEach((it) => (v[it.product_id] = it.received_qty ?? it.shipped_qty ?? 0)); setVals(v); setCorrecting(true); };
@@ -62,7 +62,7 @@ export default function RestokDetail() {
         <h1 className="font-head text-3xl font-extrabold tracking-tight">{r.branch_name}</h1>
         <StatusBadge status={r.status} />
       </div>
-      <p className="text-sm text-muted-foreground mb-6">Restok Pagi • dikirim oleh {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}{r.note ? ` • "${r.note}"` : ""}</p>
+      <p className="text-sm text-muted-foreground mb-6">Restok Pagi • disiapkan oleh {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}{r.note ? ` • "${r.note}"` : ""}</p>
 
       <div className="flex justify-end mb-2">
         <label className="flex items-center gap-1.5 text-sm cursor-pointer"><input data-testid="restock-only-qty-toggle" type="checkbox" checked={onlyQty} onChange={(e) => setOnlyQty(e.target.checked)} /> Tampilkan hanya barang yang dikirim</label>
@@ -108,7 +108,7 @@ export default function RestokDetail() {
 
       {!adminCanShip && !staffCanReceive && r.status !== "completed" && (
         <div className="bg-slate-50 border border-border rounded-md p-5 text-sm text-muted-foreground">
-          {r.status === "shipped" && "Menunggu cabang mengecek & konfirmasi barang sampai."}
+          {r.status === "prepared" && "Menunggu cabang mengecek & konfirmasi barang sampai."}
           {r.status === "disputed" && "Menunggu admin gudang menyesuaikan data & kirim ulang."}
         </div>
       )}

@@ -163,6 +163,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Dipakai di 8 jalur baca: GET /closings, /reports/net-profit, /reports/profit-summary, /reports/trend, dashboard staff & owner, /finance/ledger, saldo usaha utama.
 - **Terverifikasi testing_agent iterasi 18 (100%, 7 tes)**: 2 record sintetis (cash 100k lama vs 200k baru, date 2099-12-31) → laporan hanya pakai 200k (bukan 300k/dobel); skenario normal tidak ada data hilang. Data uji dibersihkan.
 
+## Implemented (2026-06 — update 24: Restok 2 tahap eksplisit + guard konflik closing)
+- **Tahap 1 "Disiapkan"** (status `prepared`): Admin Gudang/Owner menyiapkan restok → stok gudang & cabang TIDAK berubah (create_restock tidak menyentuh stok). Badge baru "Disiapkan" (indigo), toleran record lama `shipped`.
+- **Tahap 2 Konfirmasi terima** (Staff Cabang): baru stok gudang berkurang (shipped) & stok cabang bertambah (received_qty), `completed_date` = tanggal konfirmasi (efektif ikut waktu serah terima). Restok jadi bagian stok awal hari serah terima.
+- **Guard konflik closing**: konfirmasi restok DIBLOKIR (HTTP 400) bila cabang sudah membuat closing pada tanggal efektif tsb — pesan "sudah membuat closing untuk hari ini, konfirmasi besok pagi". Melindungi data closing yang sudah tersimpan.
+- Alur dispute→reship tetap; regresi closing OK (restocked terpisah, tidak double-count). Terverifikasi testing_agent iterasi 19 (5/5). ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
