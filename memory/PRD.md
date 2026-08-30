@@ -169,6 +169,16 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Guard konflik closing**: konfirmasi restok DIBLOKIR (HTTP 400) bila cabang sudah membuat closing pada tanggal efektif tsb — pesan "sudah membuat closing untuk hari ini, konfirmasi besok pagi". Melindungi data closing yang sudah tersimpan.
 - Alur dispute→reship tetap; regresi closing OK (restocked terpisah, tidak double-count). Terverifikasi testing_agent iterasi 19 (5/5). ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 25: Stok Gudang & Cabang tampilkan semua SKU aktif)
+- **Fix `stock_with_products`**: dulu hanya iterasi record stok yang ada (SKU tanpa record tidak muncul). Kini iterasi **semua produk aktif** (qty diambil dari record, default 0 bila belum ada). Dipakai bersama GET /warehouse/stock & GET /branch-stock/{id} → konsisten.
+- Terverifikasi curl: 38 SKU aktif = 38 baris di Stok Gudang & Stok Cabang, urut alfabet, qty 0 saat belum ada data. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
+## Implemented (2026-06 — update 26: Closing berbasis snapshot + window timestamp)
+- **Stok Awal = snapshot closing terakhir** (item.closing dari closing terbaru cabang, urut created_at desc; 0 bila belum ada). TIDAK dihitung ulang dari stok live → tidak bergeser oleh transaksi apapun setelah closing disubmit (drift-free).
+- **Window per closing**: refill & restok dihitung hanya bila `completed_at` jatuh di (created_at closing sebelumnya, created_at closing sekarang]. Stok Berjalan = Stok Awal + Refill(window) + Restok(window); Terjual = Berjalan − Sisa Fisik.
+- Helper `closing_basis()` dipakai `create_closing` & endpoint baru `GET /closings/running` (form closing kini tarik "Stok Berjalan" dari sini, bukan stok live). `edit_closing` tetap pakai snapshot opening/refill/restok tersimpan. Reports & dashboard baca angka tersimpan → konsisten.
+- Terverifikasi testing_agent iterasi 20 (6/6): opening tidak drift walau closing lama dikoreksi atau ada restok baru; window tidak dobel-hitung. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

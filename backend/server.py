@@ -422,13 +422,11 @@ async def product_map():
     return {p["id"]: p for p in await db.products.find({}, {"_id": 0}).to_list(2000)}
 
 async def stock_with_products(rows: list):
-    prods = await product_map()
+    qty_map = {r["product_id"]: r.get("qty", 0) for r in rows}
+    prods = await db.products.find({"active": True}, {"_id": 0}).to_list(3000)
     out = []
-    for r in rows:
-        p = prods.get(r["product_id"])
-        if not p:
-            continue
-        out.append({"product_id": r["product_id"], "name": p["name"], "category": p.get("category", "Umum"), "sku_code": p.get("sku_code", ""), "unit": p.get("unit", "pcs"), "price": p.get("price", 0), "qty": r.get("qty", 0)})
+    for p in prods:
+        out.append({"product_id": p["id"], "name": p["name"], "category": p.get("category", "Umum"), "sku_code": p.get("sku_code", ""), "unit": p.get("unit", "pcs"), "price": p.get("price", 0), "qty": qty_map.get(p["id"], 0)})
     out.sort(key=lambda x: x["name"].lower())
     return out
 
@@ -813,6 +811,46 @@ async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depen
 
 
 # ---------------- Closing ----------------
+async def closing_basis(branch_id: str, end_ts: str):
+    """Stok Awal = snapshot closing_qty dari closing TERAKHIR cabang (tidak dihitung ulang dari stok live).
+    Refill/Restok dihitung hanya jika completed_at jatuh di window (prev_closing_created_at, end_ts]."""
+    prev = await db.closings.find_one({"branch_id": branch_id}, sort=[("created_at", -1)])
+    prev_ts = prev.get("created_at") if prev else None
+    opening_map = {}
+    if prev:
+        for it in prev.get("items", []):
+            opening_map[it["product_id"]] = it.get("closing", 0)
+
+    def in_window(ts):
+        return bool(ts) and (prev_ts is None or ts > prev_ts) and ts <= end_ts
+
+    refilled = {}
+    async for r in db.refills.find({"branch_id": branch_id, "status": "completed"}):
+        if in_window(r.get("completed_at")):
+            for it in r["items"]:
+                refilled[it["product_id"]] = refilled.get(it["product_id"], 0) + (it.get("received_qty") or 0)
+    restocked = {}
+    async for r in db.restocks.find({"branch_id": branch_id, "status": "completed"}):
+        if in_window(r.get("completed_at")):
+            for it in r["items"]:
+                restocked[it["product_id"]] = restocked.get(it["product_id"], 0) + (it.get("received_qty") or 0)
+    return opening_map, refilled, restocked
+
+@api.get("/closings/running")
+async def closing_running(user: dict = Depends(get_current_user)):
+    """Stok berjalan per SKU untuk form closing cabang: Stok Awal (snapshot closing terakhir) + Refill + Restok dalam window."""
+    require_staff(user)
+    branch_id = user["branch_id"]
+    prods = await product_map()
+    opening_map, refilled, restocked = await closing_basis(branch_id, now_iso())
+    out = {}
+    for pid in prods:
+        op = opening_map.get(pid, 0)
+        rf = refilled.get(pid, 0)
+        rs = restocked.get(pid, 0)
+        out[pid] = {"opening": op, "refilled": rf, "restocked": rs, "running": op + rf + rs}
+    return out
+
 @api.post("/closings")
 async def create_closing(body: ClosingBody, user: dict = Depends(get_current_user)):
     require_staff(user)
@@ -821,15 +859,8 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
     if dup:
         raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk hari ini")
-    refilled = {}
-    async for r in db.refills.find({"branch_id": branch_id, "status": "completed", "completed_date": d}):
-        for it in r["items"]:
-            refilled[it["product_id"]] = refilled.get(it["product_id"], 0) + (it.get("received_qty") or 0)
-    restocked = {}
-    async for r in db.restocks.find({"branch_id": branch_id, "status": "completed", "completed_date": d}):
-        for it in r["items"]:
-            restocked[it["product_id"]] = restocked.get(it["product_id"], 0) + (it.get("received_qty") or 0)
-    stock_rows = {s["product_id"]: s.get("qty", 0) for s in await db.branch_stock.find({"branch_id": branch_id}).to_list(2000)}
+    now = now_iso()
+    opening_map, refilled, restocked = await closing_basis(branch_id, now)
     prods = await product_map()
     items = []
     total_sold = 0
@@ -839,11 +870,11 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         p = prods.get(ci.product_id, {})
         price = p.get("price", 0)
         cost = p.get("cost_price", 0)
-        current = stock_rows.get(ci.product_id, 0)
+        opening = opening_map.get(ci.product_id, 0)
         ref = refilled.get(ci.product_id, 0)
         rst = restocked.get(ci.product_id, 0)
-        opening = current - ref - rst
-        sold = current - ci.closing_qty
+        running = opening + ref + rst
+        sold = running - ci.closing_qty
         omzet = sold * price
         hpp = sold * cost
         items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "restocked": rst, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp})
@@ -869,7 +900,7 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
            "discount": disc, "operational_cost": ops,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
-           "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now_iso()}
+           "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now}
     await db.closings.insert_one(doc)
     doc.pop("_id", None)
     return doc

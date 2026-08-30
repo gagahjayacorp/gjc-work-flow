@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 20 backend testing — verifikasi logika closing berbasis SNAPSHOT: opening=snapshot closing terakhir, window (prev.created_at, current.created_at] untuk refill/restock, drift-free saat stok live berubah, /closings/running konsisten, laporan pakai angka tersimpan, edit_closing pakai snapshot. 6/6 pytest PASS.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter20_snapshot_closing.py",
+    "/app/test_reports/pytest/iter20.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py closing_basis (L814): implementasi window (prev_ts, end_ts] pada string ISO timestamp sudah benar karena isoformat UTC yang konsisten sortable secara leksikal — namun jika ke depan campur timezone/format lain (mis. milidetik hilang) window bisa off; sarankan simpan sebagai datetime bson atau normalize format.",
+    "server.py edit_closing (L915): opening/refilled/restocked di items tidak di-recompute (SESUAI spec drift-free). Sudah benar. Namun jika ada item BARU yang dikirim di body PUT (yang belum ada di c['items']), akan diabaikan diam-diam (tidak ada branch untuk push item baru). Perlu di-dokumentasi atau throw 400 jika payload berisi product_id yang tidak ada di closing.",
+    "server.py create_closing dedup (L859): guard 'sudah closing hari ini' berbasis (branch_id, date, user). Kombinasi date past + hari ini di cabang sama bisa dipakai bypass (dipakai skenario testing juga), pertimbangkan validasi body.date tidak boleh past date untuk staff (hanya owner boleh backdate) — saat ini tidak dilarang.",
+    "server.py list_closings menggunakan dedup_closings; pastikan dedup tidak menyingkirkan closing valid ketika sengaja ada >1 closing di tanggal berbeda dari sumber yang sama (dalam test ini OK).",
+    "closing.items[] tidak menyimpan pointer ke prev_closing_id — trace-ability bisa lebih baik dengan menyimpan prev_closing_id di doc closing sebagai audit trail snapshot origin."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter20_snapshot_closing.py (new)"
+  ],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "not tested (per request)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123, Gudang gudang@gagahjaya.com/gudang123, Staff test_staff20_<tag>@test.local dibuat & dihapus per run",
+  "seed_data_creation": "Cabang TEST_BR20_<tag>, staff test_staff20_<tag>@test.local, 2 produk TEST20_A/B, 1 inbound seed (5 slop tiap produk). Semua closings/restocks/branch_stock/warehouse_stock/products/users/branches dihapus di teardown. Verified via mongo count_documents (semua 0).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iter20 sudah memverifikasi snapshot-based closing: (1) closing pertama cabang opening=0, (2) opening closing berikutnya = closing_qty snapshot dari closing terakhir (bukan hitung ulang dari live_stock), (3) window refill/restock = (prev.created_at, current.created_at] filter by completed_at → refill/restok lama tidak dobel, (4) closing doc tersimpan drift-free walau owner edit_closing sebelumnya atau ada restock baru dikonfirmasi, (5) reports pakai stored total_omzet/total_hpp/total_sold/etc, (6) edit_closing (PUT /api/closings/{id}) pakai stored opening+refilled+restocked untuk hitung sold, dan set branch_stock live ke sisa fisik revisi. Untuk buat >1 closing per cabang tanpa kena dedup guard, pakai body.date berbeda (past date OK). Guard restock confirm cek closing di date=today_str() jadi pakai date past untuk closing tidak memblokir konfirmasi restok baru. Test file reusable: /app/backend/tests/test_iter20_snapshot_closing.py.",
+  "rca of the issue": "N/A — no bug found; requirement snapshot-based closing terverifikasi 100%."
+}
