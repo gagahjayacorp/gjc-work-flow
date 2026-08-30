@@ -48,7 +48,7 @@ export default function FinanceReport() {
               <div className="flex items-center gap-2 mb-3"><Tag size={18} weight="bold" className="text-primary" /><h3 className="font-head font-bold">Rincian Diskon Closing Cabang</h3></div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="rounded-md bg-slate-50 p-3">
-                  <div className="text-xs text-muted-foreground">Bundling 15k <span className="tabular-nums">({data.discount_breakdown.bundling_15_qty} paket)</span></div>
+                  <div className="text-xs text-muted-foreground">Bundling 25k <span className="tabular-nums">({data.discount_breakdown.bundling_15_qty} paket)</span></div>
                   <div className="font-head text-lg font-bold tabular-nums mt-1" data-testid="disc-b15">{rp(data.discount_breakdown.bundling_15)}</div>
                 </div>
                 <div className="rounded-md bg-slate-50 p-3">
@@ -68,7 +68,7 @@ export default function FinanceReport() {
           <div className="bg-white border border-border rounded-md overflow-x-auto">
             <table className="w-full text-sm min-w-[1080px]">
               <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-                <tr><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Kategori</th><th className="text-left px-4 py-3">Keterangan</th><th className="text-right px-3 py-3">Cash</th><th className="text-right px-3 py-3">QRIS</th><th className="text-right px-3 py-3">Bundling 15k</th><th className="text-right px-3 py-3">Bundling 28k</th><th className="text-right px-3 py-3">Diskon Partai</th><th className="text-right px-4 py-3">Masuk</th><th className="text-right px-4 py-3">Keluar</th></tr>
+                <tr><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Kategori</th><th className="text-left px-4 py-3">Keterangan</th><th className="text-right px-3 py-3">Cash</th><th className="text-right px-3 py-3">QRIS</th><th className="text-right px-3 py-3">Bundling 25k</th><th className="text-right px-3 py-3">Bundling 28k</th><th className="text-right px-3 py-3">Diskon Partai</th><th className="text-right px-4 py-3">Masuk</th><th className="text-right px-4 py-3">Keluar</th></tr>
               </thead>
               <tbody>
                 {data.entries.map((e, i) => {

@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
 export default function Closing() {
   const [products, setProducts] = useState([]);
   const [stock, setStock] = useState({});
+  const [basis, setBasis] = useState({});
   const [closing, setClosing] = useState({});
   const [q, setQ] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
@@ -27,7 +28,9 @@ export default function Closing() {
     api.get("/auth/me").then((r) => {
       const key = `closing_draft_${r.data.id}`;
       api.get(`/closings/running`).then((s) => {
-        const m = {}; Object.entries(s.data).forEach(([pid, v]) => (m[pid] = v.running)); setStock(m);
+        const bm = {}; const m = {};
+        Object.entries(s.data).forEach(([pid, v]) => { bm[pid] = v; m[pid] = v.running; });
+        setBasis(bm); setStock(m);
       });
       try {
         const raw = localStorage.getItem(key);
@@ -120,9 +123,10 @@ export default function Closing() {
           </div>
 
           <div className="bg-white border border-border rounded-md max-h-[55vh] overflow-y-auto">
-            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Stok Berjalan · Terjual)</span><span className="w-20 text-right">Sisa Fisik</span></div>
+            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Awal · Restok · Refill · Terjual)</span><span className="w-20 text-right">Sisa Fisik</span></div>
             {rows.map((p) => {
               const sys = stock[p.id] || 0;
+              const b = basis[p.id] || { opening: 0, refilled: 0, restocked: 0 };
               const c = closing[p.id];
               const has = c !== "" && c != null;
               const sold = has ? sys - Number(c) : null;
@@ -130,7 +134,7 @@ export default function Closing() {
                 <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border hover:bg-slate-50 transition-colors">
                   <div className="flex-1 min-w-0">
                     <div className="font-medium leading-tight break-words">{p.name}</div>
-                    <div className="text-xs text-muted-foreground">{rp(p.price)} · Berjalan {sys} · Terjual <span className={sold > 0 ? "text-green-700 font-semibold" : sold < 0 ? "text-red-600 font-semibold" : ""}>{sold ?? "-"}</span></div>
+                    <div className="text-xs text-muted-foreground">{rp(p.price)} · Awal {b.opening} · Restok {b.restocked} · Refill {b.refilled} · Terjual <span className={sold > 0 ? "text-green-700 font-semibold" : sold < 0 ? "text-red-600 font-semibold" : ""}>{sold ?? "-"}</span></div>
                   </div>
                   <input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
                 </div>
@@ -144,7 +148,7 @@ export default function Closing() {
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-sm font-medium">Total Cash (Rp)</label><input data-testid="total-cash-input" type="number" min="0" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Total QRIS (Rp)</label><input data-testid="total-qris-input" type="number" min="0" value={qris} onChange={(e) => setQris(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Bundling 15k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Bundling 25k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Bundling 28k (jml paket)</label><input data-testid="bundling-29-input" type="number" min="0" value={bundle29} onChange={(e) => setBundle29(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><input data-testid="diskon-partai-input" type="number" min="0" value={partai} onChange={(e) => setPartai(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
