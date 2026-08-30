@@ -60,13 +60,13 @@ export default function ProfitReport() {
         <div className="bg-white border border-border rounded-md p-5"><div className="flex items-center justify-between"><span className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-semibold">Total Terjual</span><span className="h-9 w-9 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center"><TrendUp size={18} weight="bold" /></span></div><div className="font-head text-2xl font-extrabold mt-3">{tot.sold}</div></div>
         <div className="bg-white border border-border rounded-md p-5"><div className="flex items-center justify-between"><span className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-semibold">Total Omzet</span><span className="h-9 w-9 rounded-md bg-blue-50 text-primary flex items-center justify-center"><Money size={18} weight="bold" /></span></div><div className="font-head text-2xl font-extrabold mt-3">{rp(tot.omzet)}</div></div>
         <div className="bg-white border border-border rounded-md p-5"><div className="flex items-center justify-between"><span className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-semibold">Total Selisih</span><span className="h-9 w-9 rounded-md bg-amber-50 text-[hsl(38,92%,40%)] flex items-center justify-center"><Scales size={18} weight="bold" /></span></div><div className={`font-head text-2xl font-extrabold mt-3 ${tot.selisih === 0 ? "" : "text-amber-600"}`}>{rp(tot.selisih)}</div></div>
-        <div className="bg-primary text-white rounded-md p-5"><div className="flex items-center justify-between"><span className="text-xs uppercase tracking-[0.15em] text-white/70 font-semibold">Total Profit</span><span className="h-9 w-9 rounded-md bg-white/20 flex items-center justify-center"><ChartLineUp size={18} weight="bold" /></span></div><div className="font-head text-2xl font-extrabold mt-3">{rp(tot.profit)}</div></div>
+        <div className="bg-primary text-white rounded-md p-5"><div className="flex items-center justify-between"><span className="text-xs uppercase tracking-[0.15em] text-white/70 font-semibold">Total Gross Profit</span><span className="h-9 w-9 rounded-md bg-white/20 flex items-center justify-center"><ChartLineUp size={18} weight="bold" /></span></div><div className="font-head text-2xl font-extrabold mt-3">{rp(tot.profit)}</div></div>
       </div>
 
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[720px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Cash</th><th className="text-right px-4 py-3">QRIS</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
+            <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Cash</th><th className="text-right px-4 py-3">QRIS</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Gross Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
           </thead>
           <tbody>
             {list.map((b, i) => (
@@ -131,7 +131,7 @@ export default function ProfitReport() {
           <div key={c.id} className="bg-white border border-border rounded-md p-4 flex items-center justify-between flex-wrap gap-3" data-testid={`closing-detail-${c.id}`}>
             <div>
               <div className="font-semibold">{c.branch_name} <span className="text-xs text-muted-foreground font-normal">• {c.items.length} SKU • oleh {c.created_by}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</span></div>
-              <div className="text-xs text-muted-foreground mt-1">Terjual {c.total_sold} • Omzet {rp(c.total_omzet)} • Profit {rp(c.profit)} • Selisih <b className={(c.selisih || 0) === 0 ? "" : "text-amber-600"}>{rp(c.selisih)}</b></div>
+              <div className="text-xs text-muted-foreground mt-1">Terjual {c.total_sold} • Omzet {rp(c.total_omzet)} • Gross Profit {rp(c.profit)} • Selisih <b className={(c.selisih || 0) === 0 ? "" : "text-amber-600"}>{rp(c.selisih)}</b></div>
             </div>
             <button data-testid={`edit-closing-${c.id}`} onClick={() => openEdit(c)} className="h-9 px-4 rounded-md border border-border text-primary font-semibold flex items-center gap-2 hover:bg-blue-50 transition-colors"><PencilSimple size={16} weight="bold" /> Koreksi Sisa Stok</button>
           </div>
@@ -172,7 +172,7 @@ export default function ProfitReport() {
               <div className="grid grid-cols-4 gap-2 text-center bg-slate-50 rounded-md p-3 text-sm">
                 <div><div className="text-xs text-muted-foreground">Terjual</div><b>{editPreview.sold}</b></div>
                 <div><div className="text-xs text-muted-foreground">Omzet</div><b>{rp(editPreview.omzet)}</b></div>
-                <div><div className="text-xs text-muted-foreground">Profit</div><b className="text-green-700">{rp(editPreview.profit)}</b></div>
+                <div><div className="text-xs text-muted-foreground">Gross Profit</div><b className="text-green-700">{rp(editPreview.profit)}</b></div>
                 <div><div className="text-xs text-muted-foreground">Selisih</div><b className={editPreview.selisih === 0 ? "" : "text-amber-600"}>{rp(editPreview.selisih)}</b></div>
               </div>
             </>

@@ -179,6 +179,14 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Helper `closing_basis()` dipakai `create_closing` & endpoint baru `GET /closings/running` (form closing kini tarik "Stok Berjalan" dari sini, bukan stok live). `edit_closing` tetap pakai snapshot opening/refill/restok tersimpan. Reports & dashboard baca angka tersimpan → konsisten.
 - Terverifikasi testing_agent iterasi 20 (6/6): opening tidak drift walau closing lama dikoreksi atau ada restok baru; window tidak dobel-hitung. ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 27: Restok di Audit + relabel terminologi profit)
+- **AuditReport**: monitoring "Barang Terjual" kini `Awal · Restok · Refill · Sisa`; dialog Koreksi Stok/Omzet header `Awal · Restok · Refill` + formula preview Terjual = Awal+Restok+Refill−Sisa (konsisten dgn ProfitReport & backend edit_closing). Label Bundling 15k→25k di form closing & Buku Kas (key internal `bundling_15` tetap, nominal 1000/2000).
+- **Form closing** per produk: `Awal · Restok · Refill · Terjual` (dari /closings/running).
+- **Relabel terminologi profit** (display-only, konsisten di closing/audit/profit/dashboard):
+  - Margin = Omzet − HPP (dulu "Gross Profit"; field total_gross_profit/d.gross_today/s.gross_profit).
+  - Gross Profit = Margin − Diskon − Operasional Harian (dulu "Profit"; field closing.profit/d.profit_today).
+  - Net Profit = Gross Profit − OPEX (tetap "Net Profit"; di luar scope rename).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

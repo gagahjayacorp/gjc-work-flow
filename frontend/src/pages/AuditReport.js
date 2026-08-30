@@ -64,7 +64,7 @@ export default function AuditReport() {
                     <span>Omzet <b>{rp(c.total_omzet)}</b></span>
                     <span>Cash <b>{rp(c.total_cash || 0)}</b></span>
                     <span>QRIS <b>{rp(c.total_qris || 0)}</b></span>
-                    <span>Profit <b className="text-green-700">{rp(c.profit)}</b></span>
+                    <span>Gross Profit <b className="text-green-700">{rp(c.profit)}</b></span>
                     <span className="flex items-center gap-1"><Scales size={14} /> Selisih <b className={(c.selisih || 0) === 0 ? "" : "text-amber-600"}>{rp(c.selisih)}</b></span>
                   </div>
                 </div>
@@ -118,7 +118,7 @@ export default function AuditReport() {
               <div className="grid grid-cols-4 gap-2 text-center bg-slate-50 rounded-md p-3 text-sm">
                 <div><div className="text-xs text-muted-foreground">Terjual</div><b>{editPreview.sold}</b></div>
                 <div><div className="text-xs text-muted-foreground">Omzet</div><b>{rp(editPreview.omzet)}</b></div>
-                <div><div className="text-xs text-muted-foreground">Profit</div><b className="text-green-700">{rp(editPreview.profit)}</b></div>
+                <div><div className="text-xs text-muted-foreground">Gross Profit</div><b className="text-green-700">{rp(editPreview.profit)}</b></div>
                 <div><div className="text-xs text-muted-foreground">Selisih</div><b className={editPreview.selisih === 0 ? "" : "text-amber-600"}>{rp(editPreview.selisih)}</b></div>
               </div>
             </>

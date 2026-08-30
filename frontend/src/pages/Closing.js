@@ -94,7 +94,7 @@ export default function Closing() {
     if (cash === "" || qris === "" || operational === "") return toast.error("Total Cash, QRIS & Biaya Operasional wajib diisi (isi 0 jika tidak ada)");
     try {
       const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: Number(operational) || 0 });
-      toast.success(`Closing tersimpan. Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
+      toast.success(`Closing tersimpan. Gross Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
       setAlreadyClosed(true);
       if (draftKey) localStorage.removeItem(draftKey);
       setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");

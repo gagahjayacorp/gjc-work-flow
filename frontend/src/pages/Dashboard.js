@@ -47,8 +47,8 @@ export default function Dashboard() {
                 <StatCard label="Stok Menipis (≤5)" value={d.low_stock} icon={WarningCircle} tone="red" />
                 {isOwner && <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" />}
                 {isOwner && <StatCard label="Omzet Hari Ini" value={rp(d.omzet_today)} icon={Money} tone="green" />}
-                {isOwner && <StatCard label="Profit Hari Ini" value={rp(d.profit_today)} icon={TrendUp} tone="green" />}
-                {isOwner && <StatCard label="Gross Profit Hari Ini" value={rp(d.gross_today)} icon={ChartLineUp} tone="green" />}
+                {isOwner && <StatCard label="Gross Profit Hari Ini" value={rp(d.profit_today)} icon={TrendUp} tone="green" />}
+                {isOwner && <StatCard label="Margin Hari Ini" value={rp(d.gross_today)} icon={ChartLineUp} tone="green" />}
                 {isOwner && <StatCard label="Net Profit Hari Ini" value={rp(summary?.daily?.net_profit || 0)} icon={TrendUp} tone="green" />}
                 {isOwner && <StatCard label="Selisih Uang Hari Ini" value={rp(d.selisih_today)} icon={Scales} tone={(d.selisih_today || 0) === 0 ? "default" : "amber"} />}
               </div>
@@ -62,7 +62,7 @@ export default function Dashboard() {
                       <th className="text-right px-4 py-3">Total Stok</th>
                       {isOwner && <th className="text-right px-4 py-3">Terjual</th>}
                       {isOwner && <th className="text-right px-4 py-3">Omzet</th>}
-                      {isOwner && <th className="text-right px-4 py-3">Profit</th>}
+                      {isOwner && <th className="text-right px-4 py-3">Gross Profit</th>}
                       {isOwner && <th className="text-right px-4 py-3">Selisih</th>}
                       <th className="text-center px-4 py-3">Refill Aktif</th>
                       {isOwner && <th className="text-center px-4 py-3">Closing</th>}
@@ -87,7 +87,7 @@ export default function Dashboard() {
 
               {isOwner && summary && (
                 <>
-                  <h2 className="font-head text-lg font-bold mt-8 mb-3">Net Profit (Gross − Diskon − Operasional − OPEX)</h2>
+                  <h2 className="font-head text-lg font-bold mt-8 mb-3">Net Profit (Margin − Diskon − Operasional − OPEX)</h2>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {[["Harian", summary.daily], ["Mingguan (7 hari)", summary.weekly], ["Bulanan (bulan ini)", summary.monthly]].map(([lbl, s]) => (
                       <div key={lbl} className="bg-white border border-border rounded-md p-5" data-testid={`netprofit-${lbl.split(" ")[0].toLowerCase()}`}>
@@ -95,7 +95,7 @@ export default function Dashboard() {
                         <div className="font-head text-3xl font-extrabold mt-2 text-green-700">{rp(s.net_profit)}</div>
                         <div className="mt-3 space-y-1 text-xs text-muted-foreground">
                           <div className="flex justify-between"><span>Omzet</span><span className="tabular-nums">{rp(s.omzet)}</span></div>
-                          <div className="flex justify-between"><span>Gross Profit</span><span className="tabular-nums text-slate-700 font-semibold">{rp(s.gross_profit)}</span></div>
+                          <div className="flex justify-between"><span>Margin</span><span className="tabular-nums text-slate-700 font-semibold">{rp(s.gross_profit)}</span></div>
                           <div className="flex justify-between"><span>− Diskon</span><span className="tabular-nums">{rp(s.discount)}</span></div>
                           <div className="flex justify-between"><span>− Operasional (closing)</span><span className="tabular-nums">{rp(s.operational)}</span></div>
                           <div className="flex justify-between"><span>− OPEX (gaji dll)</span><span className="tabular-nums">{rp(s.opex)}</span></div>
@@ -105,7 +105,7 @@ export default function Dashboard() {
                   </div>
 
                   <div className="flex items-center justify-between flex-wrap gap-3 mt-8 mb-3">
-                    <h2 className="font-head text-lg font-bold">Tren 14 Hari (Omzet, Profit, Selisih)</h2>
+                    <h2 className="font-head text-lg font-bold">Tren 14 Hari (Omzet, Gross Profit, Selisih)</h2>
                     <select data-testid="trend-branch-select" value={trendBranch} onChange={(e) => setTrendBranch(e.target.value)} className="h-9 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none text-sm">
                       <option value="">Semua Cabang</option>
                       {d.branches.map((b) => <option key={b.branch_id} value={b.branch_id}>{b.name}</option>)}
@@ -120,7 +120,7 @@ export default function Dashboard() {
                         <Tooltip formatter={(v) => rp(v)} />
                         <Legend wrapperStyle={{ fontSize: 12 }} />
                         <Line type="monotone" dataKey="omzet" name="Omzet" stroke="#2563eb" strokeWidth={2} dot={false} />
-                        <Line type="monotone" dataKey="net_profit" name="Profit" stroke="#16a34a" strokeWidth={2} dot={false} />
+                        <Line type="monotone" dataKey="net_profit" name="Gross Profit" stroke="#16a34a" strokeWidth={2} dot={false} />
                         <Line type="monotone" dataKey="selisih" name="Selisih" stroke="#d97706" strokeWidth={2} dot={false} />
                       </LineChart>
                     </ResponsiveContainer>
