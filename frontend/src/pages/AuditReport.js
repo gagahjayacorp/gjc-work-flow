@@ -37,7 +37,7 @@ export default function AuditReport() {
 
   const editPreview = editDoc ? (() => {
     let sold = 0, omzet = 0;
-    editDoc.items.forEach((it) => { const s = it.opening + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
+    editDoc.items.forEach((it) => { const s = it.opening + (it.restocked || 0) + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
     const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + (Number(money.discount) || 0) + (Number(money.operational) || 0);
     return { sold, omzet, profit: omzet - (Number(money.discount) || 0) - (Number(money.operational) || 0), selisih: moneyIn - omzet };
   })() : null;
@@ -75,11 +75,11 @@ export default function AuditReport() {
               </div>
               {expanded[c.id] && (
                 <div className="border-t border-border">
-                  <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Barang (Awal · Refill · Sisa)</span><span className="w-16 text-right">Terjual</span><span className="w-24 text-right">Omzet</span></div>
+                  <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Barang (Awal · Restok · Refill · Sisa)</span><span className="w-16 text-right">Terjual</span><span className="w-24 text-right">Omzet</span></div>
                   {soldItems.length === 0 && <div className="px-4 py-4 text-sm text-muted-foreground">Tidak ada barang terjual.</div>}
                   {soldItems.map((it) => (
                     <div key={it.product_id} className="flex items-center gap-2 px-4 py-2 border-t border-border text-sm">
-                      <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.refilled} · {it.closing}</div></div>
+                      <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.restocked || 0} · {it.refilled} · {it.closing}</div></div>
                       <div className={`w-16 text-right tabular-nums font-bold ${it.sold < 0 ? "text-red-600" : "text-green-700"}`}>{it.sold}</div>
                       <div className="w-24 text-right tabular-nums">{rp(it.omzet)}</div>
                     </div>
@@ -97,12 +97,12 @@ export default function AuditReport() {
           {editDoc && (
             <>
               <div className="max-h-72 overflow-y-auto border border-border rounded-md">
-                <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Awal · Refill)</span><span className="w-20 text-right">Sisa Fisik</span><span className="w-14 text-right">Terjual</span></div>
+                <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Awal · Restok · Refill)</span><span className="w-20 text-right">Sisa Fisik</span><span className="w-14 text-right">Terjual</span></div>
                 {sortedItems(editDoc.items).map((it) => {
-                  const s = it.opening + it.refilled - Number(editVals[it.product_id] || 0);
+                  const s = it.opening + (it.restocked || 0) + it.refilled - Number(editVals[it.product_id] || 0);
                   return (
                     <div key={it.product_id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
-                      <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.refilled}</div></div>
+                      <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.restocked || 0} · {it.refilled}</div></div>
                       <input data-testid={`audit-qty-${it.product_id}`} type="number" min="0" value={editVals[it.product_id] ?? ""} onChange={(e) => setEditVals({ ...editVals, [it.product_id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
                       <div className={`w-14 text-right tabular-nums font-semibold ${s > 0 ? "text-green-700" : s < 0 ? "text-red-600" : ""}`}>{s}</div>
                     </div>
