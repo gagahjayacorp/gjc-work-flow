@@ -4,6 +4,7 @@ import { PageHeader, rp } from "@/components/ui-kit";
 import { MagnifyingGlass, PencilSimple, CaretDown, Scales } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { OperationalRows } from "@/components/OperationalRows";
 
 export default function AuditReport() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -12,6 +13,7 @@ export default function AuditReport() {
   const [editDoc, setEditDoc] = useState(null);
   const [editVals, setEditVals] = useState({});
   const [money, setMoney] = useState({ cash: 0, qris: 0, discount: 0, operational: 0 });
+  const [opItems, setOpItems] = useState([{ amount: "", note: "" }]);
   const [saving, setSaving] = useState(false);
 
   const load = () => api.get("/closings", { params: { date } }).then((r) => setRows(r.data));
@@ -24,12 +26,14 @@ export default function AuditReport() {
     const v = {}; c.items.forEach((it) => (v[it.product_id] = it.closing));
     setEditVals(v);
     setMoney({ cash: c.total_cash || 0, qris: c.total_qris || 0, discount: c.discount || 0, operational: c.operational_cost || 0 });
+    setOpItems(c.operational_items && c.operational_items.length ? c.operational_items.map((o) => ({ amount: String(o.amount), note: o.note || "" })) : [{ amount: String(c.operational_cost || 0), note: "" }]);
   };
   const saveEdit = async () => {
     setSaving(true);
     try {
       const items = editDoc.items.map((it) => ({ product_id: it.product_id, closing_qty: Number(editVals[it.product_id] || 0) }));
-      await api.put(`/closings/${editDoc.id}`, { items, total_cash: Number(money.cash) || 0, total_qris: Number(money.qris) || 0, discount: Number(money.discount) || 0, operational_cost: Number(money.operational) || 0 });
+      const operational_items = opItems.map((r) => ({ amount: Number(r.amount) || 0, note: (r.note || "").trim() }));
+      await api.put(`/closings/${editDoc.id}`, { items, total_cash: Number(money.cash) || 0, total_qris: Number(money.qris) || 0, discount: Number(money.discount) || 0, operational_items });
       toast.success("Closing dikoreksi & dihitung ulang");
       setEditDoc(null); load();
     } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
@@ -38,8 +42,9 @@ export default function AuditReport() {
   const editPreview = editDoc ? (() => {
     let sold = 0, omzet = 0;
     editDoc.items.forEach((it) => { const s = it.opening + (it.restocked || 0) + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
-    const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + (Number(money.discount) || 0) + (Number(money.operational) || 0);
-    return { sold, omzet, profit: omzet - (Number(money.discount) || 0) - (Number(money.operational) || 0), selisih: moneyIn - omzet };
+    const totalOp = opItems.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+    const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + (Number(money.discount) || 0) + totalOp;
+    return { sold, omzet, profit: omzet - (Number(money.discount) || 0) - totalOp, selisih: moneyIn - omzet };
   })() : null;
 
   return (
@@ -65,6 +70,19 @@ export default function AuditReport() {
                     <span>Cash <b>{rp(c.total_cash || 0)}</b></span>
                     <span>QRIS <b>{rp(c.total_qris || 0)}</b></span>
                     <span>Gross Profit <b className="text-green-700">{rp(c.profit)}</b></span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs text-muted-foreground" data-testid={`audit-breakdown-${c.id}`}>
+                    <span>Bundling 25k: <b className="text-slate-700">{c.bundling_25 || 0} paket</b> = {rp((c.bundling_25 || 0) * 1000)}</span>
+                    <span>Bundling 28k: <b className="text-slate-700">{c.bundling_29 || 0} paket</b> = {rp((c.bundling_29 || 0) * 2000)}</span>
+                    <span>Diskon Partai: <b className="text-slate-700">{rp(c.diskon_partai || 0)}</b></span>
+                    <span>Operasional: <b className="text-slate-700">{rp(c.operational_cost || 0)}</b></span>
+                  </div>
+                  {c.operational_items && c.operational_items.length > 1 && (
+                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground pl-1" data-testid={`audit-op-breakdown-${c.id}`}>
+                      {c.operational_items.map((o, i) => <span key={i}>• {o.note || "Operasional"}: {rp(o.amount)}</span>)}
+                    </div>
+                  )}
+                  <div className="mt-1.5 text-sm">
                     <span className="flex items-center gap-1"><Scales size={14} /> Selisih <b className={(c.selisih || 0) === 0 ? "" : "text-amber-600"}>{rp(c.selisih)}</b></span>
                   </div>
                 </div>
@@ -113,7 +131,10 @@ export default function AuditReport() {
                 <div><label className="text-xs font-medium">Total Cash</label><input data-testid="audit-cash" type="number" value={money.cash} onChange={(e) => setMoney({ ...money, cash: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Total QRIS</label><input data-testid="audit-qris" type="number" value={money.qris} onChange={(e) => setMoney({ ...money, qris: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Diskon</label><input type="number" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-xs font-medium">Operasional</label><input type="number" value={money.operational} onChange={(e) => setMoney({ ...money, operational: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              </div>
+              <div>
+                <label className="text-xs font-medium">Biaya Operasional (rincian)</label>
+                <div className="mt-1"><OperationalRows items={opItems} onChange={setOpItems} /></div>
               </div>
               <div className="grid grid-cols-4 gap-2 text-center bg-slate-50 rounded-md p-3 text-sm">
                 <div><div className="text-xs text-muted-foreground">Terjual</div><b>{editPreview.sold}</b></div>

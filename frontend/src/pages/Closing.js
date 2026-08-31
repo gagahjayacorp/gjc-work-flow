@@ -3,6 +3,7 @@ import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp } from "@/components/ui-kit";
 import { MagnifyingGlass, ClipboardText, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
+import { OperationalRows } from "@/components/OperationalRows";
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 
 export default function Closing() {
@@ -13,6 +14,7 @@ export default function Closing() {
   const [q, setQ] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
   const [operational, setOperational] = useState("");
+  const [opItems, setOpItems] = useState([{ amount: "", note: "" }]);
   const [cash, setCash] = useState("");
   const [qris, setQris] = useState("");
   const [bundle25, setBundle25] = useState("");
@@ -43,6 +45,7 @@ export default function Closing() {
           if (d.bundle29 != null) setBundle29(d.bundle29);
           if (d.partai != null) setPartai(d.partai);
           if (d.operational != null) setOperational(d.operational);
+          if (Array.isArray(d.opItems) && d.opItems.length) setOpItems(d.opItems);
         }
       } catch (e) { /* ignore corrupt draft */ }
       loadedRef.current = true;
@@ -56,13 +59,14 @@ export default function Closing() {
   // Auto-save draft to localStorage
   useEffect(() => {
     if (!draftKey || !loadedRef.current) return;
-    const hasData = Object.values(closing).some((v) => v !== "" && v != null) || cash || qris || bundle25 || bundle29 || partai || operational;
-    if (hasData) localStorage.setItem(draftKey, JSON.stringify({ closing, cash, qris, bundle25, bundle29, partai, operational }));
+    const opHasData = opItems.some((r) => (r.amount !== "" && r.amount != null) || (r.note || ""));
+    const hasData = Object.values(closing).some((v) => v !== "" && v != null) || cash || qris || bundle25 || bundle29 || partai || opHasData;
+    if (hasData) localStorage.setItem(draftKey, JSON.stringify({ closing, cash, qris, bundle25, bundle29, partai, opItems }));
     else localStorage.removeItem(draftKey);
-  }, [closing, cash, qris, bundle25, bundle29, partai, operational, draftKey]);
+  }, [closing, cash, qris, bundle25, bundle29, partai, opItems, draftKey]);
 
   const clearForm = () => {
-    setClosing({}); setCash(""); setQris(""); setBundle25(""); setBundle29(""); setPartai(""); setOperational("");
+    setClosing({}); setCash(""); setQris(""); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setOpItems([{ amount: "", note: "" }]);
     if (draftKey) localStorage.removeItem(draftKey);
     toast.success("Form dibersihkan");
   };
@@ -83,21 +87,23 @@ export default function Closing() {
     return acc;
   }, { sold: 0, omzet: 0, count: 0 });
   const totalDiscount = (Number(bundle25) || 0) * 1000 + (Number(bundle29) || 0) * 2000 + (Number(partai) || 0);
-  const profit = totals.omzet - totalDiscount - (Number(operational) || 0);
-  const moneyIn = (Number(cash) || 0) + (Number(qris) || 0) + totalDiscount + (Number(operational) || 0);
+  const totalOperational = opItems.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const profit = totals.omzet - totalDiscount - totalOperational;
+  const moneyIn = (Number(cash) || 0) + (Number(qris) || 0) + totalDiscount + totalOperational;
   const selisih = moneyIn - totals.omzet;
 
   const submit = async () => {
     if (alreadyClosed) return toast.error("Anda sudah melakukan closing untuk hari ini");
     const items = Object.entries(closing).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, closing_qty: Number(v) }));
     if (items.length === 0) return toast.error("Isi minimal 1 sisa stok");
-    if (cash === "" || qris === "" || operational === "") return toast.error("Total Cash, QRIS & Biaya Operasional wajib diisi (isi 0 jika tidak ada)");
+    if (cash === "" || qris === "") return toast.error("Total Cash & QRIS wajib diisi (isi 0 jika tidak ada)");
     try {
-      const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: Number(operational) || 0 });
+      const operational_items = opItems.map((r) => ({ amount: Number(r.amount) || 0, note: (r.note || "").trim() }));
+      const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: totalOperational, operational_items });
       toast.success(`Closing tersimpan. Gross Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
       setAlreadyClosed(true);
       if (draftKey) localStorage.removeItem(draftKey);
-      setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setCash(""); setQris(""); loadHistory(); setTab("history");
+      setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setOpItems([{ amount: "", note: "" }]); setCash(""); setQris(""); loadHistory(); setTab("history");
     } catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -151,7 +157,12 @@ export default function Closing() {
                 <div><label className="text-sm font-medium">Bundling 25k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Bundling 28k (jml paket)</label><input data-testid="bundling-29-input" type="number" min="0" value={bundle29} onChange={(e) => setBundle29(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><input data-testid="diskon-partai-input" type="number" min="0" value={partai} onChange={(e) => setPartai(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Biaya Operasional (Rp)</label><input data-testid="operational-input" type="number" min="0" value={operational} onChange={(e) => setOperational(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              </div>
+              <div className="pt-1">
+                <label className="text-sm font-medium">Biaya Operasional</label>
+                <p className="text-xs text-muted-foreground mb-2">Isi nominal & keterangan tiap pengeluaran; total dijumlahkan otomatis.</p>
+                <OperationalRows items={opItems} onChange={setOpItems} />
+                <div className="mt-2 text-sm font-semibold" data-testid="op-total">Total Operasional: {rp(totalOperational)}</div>
               </div>
             </div>
             <div className="bg-primary text-white rounded-md p-5 flex flex-col justify-between">

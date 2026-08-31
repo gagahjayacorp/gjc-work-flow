@@ -187,6 +187,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
   - Gross Profit = Margin − Diskon − Operasional Harian (dulu "Profit"; field closing.profit/d.profit_today).
   - Net Profit = Gross Profit − OPEX (tetap "Net Profit"; di luar scope rename).
 
+## Implemented (2026-06 — update 28: Biaya Operasional multi-baris + breakdown Audit)
+- **Form closing** Biaya Operasional kini multi-baris dinamis (komponen `OperationalRows`): tiap baris {Nominal, Keterangan}, min 1 baris, tombol "Tambah Operasional" tanpa batas, "Total Operasional" dijumlahkan otomatis dan dipakai untuk Selisih & kalkulasi (bukan per baris).
+- Backend: `OpItem` + `operational_items` di ClosingBody/EditBody; `operational_cost` = sum(operational_items). Backward-compat: `operational_cost` tunggal dibungkus jadi 1 baris. Dialog Koreksi (Audit & Profit) juga multi-baris → rincian tidak hilang saat Owner koreksi.
+- **Laporan Audit** menampilkan breakdown per cabang (di bawah Terjual/Omzet, di atas Selisih): Bundling 25k (paket=nominal), Bundling 28k (paket=nominal), Diskon Partai, Total Operasional + rincian per baris bila >1.
+- Terverifikasi testing_agent iterasi 21 (backend 4/4, frontend 100%). ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

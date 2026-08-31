@@ -1,0 +1,18 @@
+{
+  "summary": "Tested multi-line Biaya Operasional across backend and frontend. Backend: 4/4 pytest cases passed - create closing with 2 op_items (sum=80000, items persisted, selisih & profit correct), backward-compat single operational_cost => single-row items list, GET /api/closings returns operational_items+operational_cost, PUT edit preserves multi-row and recomputes profit/selisih. Frontend: Closing form shows dynamic Biaya Operasional rows (op-row-0/1, op-amount, op-note, op-remove disabled when 1 row, op-add-btn adds row, op-total sums to Rp80.000). Audit report renders audit-breakdown-{id} with Bundling 25k/28k/Diskon Partai/Operasional and audit-op-breakdown-{id} listing per-line items above Selisih.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_closing_operational.py", "/app/test_reports/pytest/closing_op.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py file is 1579 lines - consider splitting into modules (auth, closings, products, reports) for maintainability.",
+    "No DELETE endpoint exists for closings; owner can only edit. Cleanup in tests requires direct Mongo access - consider adding admin-only delete for data hygiene."
+  ],
+  "updated_files": ["/app/backend/tests/test_closing_operational.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123; Staff Cabang 1 cabang1@gagahjaya.com/cabang123 (from request).",
+  "seed_data_creation": "Created synthetic closings on dates 2099-11-01, 2099-12-01, and 2026-01-15 (Cabang 1). All deleted after tests via Mongo delete_many + explicit delete. Verified 0 residual synthetic closings.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Feature multi-row operational cost verified end-to-end. Backend derives operational_cost from sum(operational_items). Backward-compat wraps legacy operational_cost as single item {amount, note:''}. Frontend testids: op-row-{i}, op-amount-{i}, op-note-{i}, op-remove-{i}, op-add-btn, op-total, audit-breakdown-{id}, audit-op-breakdown-{id}. Test file /app/backend/tests/test_closing_operational.py auto-cleans via Mongo. If retesting, ensure no closings exist for date used or increment date."
+}

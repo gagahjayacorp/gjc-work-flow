@@ -154,6 +154,10 @@ class ClosingItem(BaseModel):
     product_id: str
     closing_qty: int
 
+class OpItem(BaseModel):
+    amount: float = 0
+    note: Optional[str] = ""
+
 class ClosingBody(BaseModel):
     date: Optional[str] = None
     total_cash: float = 0
@@ -163,6 +167,7 @@ class ClosingBody(BaseModel):
     diskon_partai: float = 0
     discount: float = 0
     operational_cost: float = 0
+    operational_items: Optional[List[OpItem]] = None
     items: List[ClosingItem]
 
 class ClosingEditItem(BaseModel):
@@ -175,6 +180,7 @@ class ClosingEditBody(BaseModel):
     total_qris: Optional[float] = None
     discount: Optional[float] = None
     operational_cost: Optional[float] = None
+    operational_items: Optional[List[OpItem]] = None
 
 # ---------------- Auth endpoints ----------------
 def set_auth_cookies(response: Response, uid: str, email: str):
@@ -889,7 +895,10 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     b29 = body.bundling_29 or 0
     partai = body.diskon_partai or 0
     disc = b25 * 1000 + b29 * 2000 + partai
-    ops = body.operational_cost or 0
+    op_items = [{"amount": o.amount or 0, "note": (o.note or "").strip()} for o in (body.operational_items or [])]
+    ops = sum(o["amount"] for o in op_items) if op_items else (body.operational_cost or 0)
+    if not op_items and ops:
+        op_items = [{"amount": ops, "note": ""}]
     money_in = cash + qris + disc + ops
     net_profit = total_gross - disc - ops
     selisih = money_in - total_omzet
@@ -898,7 +907,7 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
            "total_hpp": total_hpp, "total_gross_profit": total_gross,
            "total_cash": cash, "total_qris": qris,
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
-           "discount": disc, "operational_cost": ops,
+           "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
            "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now}
     await db.closings.insert_one(doc)
@@ -942,13 +951,20 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
     cash = body.total_cash if body.total_cash is not None else c.get("total_cash", 0)
     qris = body.total_qris if body.total_qris is not None else c.get("total_qris", 0)
     disc = body.discount if body.discount is not None else c.get("discount", 0)
-    ops = body.operational_cost if body.operational_cost is not None else c.get("operational_cost", 0)
+    if body.operational_items is not None:
+        op_items = [{"amount": o.amount or 0, "note": (o.note or "").strip()} for o in body.operational_items]
+        ops = sum(o["amount"] for o in op_items)
+    else:
+        op_items = c.get("operational_items", [])
+        ops = body.operational_cost if body.operational_cost is not None else c.get("operational_cost", 0)
+        if not op_items and ops:
+            op_items = [{"amount": ops, "note": ""}]
     money_in = cash + qris + disc + ops
     net_profit = total_gross - disc - ops
     selisih = money_in - total_omzet
     upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": total_omzet,
            "total_hpp": total_hpp, "total_gross_profit": total_gross,
-           "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops,
+           "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
     await db.closings.update_one({"id": cid}, {"$set": upd})
     return await db.closings.find_one({"id": cid}, {"_id": 0})
