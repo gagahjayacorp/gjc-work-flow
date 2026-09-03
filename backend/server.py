@@ -178,6 +178,9 @@ class ClosingEditBody(BaseModel):
     items: Optional[List[ClosingEditItem]] = None
     total_cash: Optional[float] = None
     total_qris: Optional[float] = None
+    bundling_25: Optional[int] = None
+    bundling_29: Optional[int] = None
+    diskon_partai: Optional[float] = None
     discount: Optional[float] = None
     operational_cost: Optional[float] = None
     operational_items: Optional[List[OpItem]] = None
@@ -594,6 +597,8 @@ async def receive_refill(rid: str, body: ReceiveBody, user: dict = Depends(get_c
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
     if r["branch_id"] != user["branch_id"]:
         raise HTTPException(status_code=403, detail="Akses ditolak")
+    if r["status"] == "completed":
+        raise HTTPException(status_code=409, detail="Refill sudah diproses. Muat ulang halaman.")
     if r["status"] != "shipped":
         raise HTTPException(status_code=400, detail="Barang belum dikirim gudang")
     rec_map = {i.product_id: i.received_qty for i in body.items}
@@ -602,15 +607,20 @@ async def receive_refill(rid: str, body: ReceiveBody, user: dict = Depends(get_c
     hist = r.get("history", [])
     if body.action == "dispute":
         hist.append({"status": "disputed", "by": user["name"], "at": now_iso(), "note": body.note})
-        await db.refills.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
+        claim = await db.refills.update_one({"id": rid, "status": "shipped"}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
+        if claim.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Refill sudah diproses. Muat ulang halaman.")
     else:
+        hist.append({"status": "completed", "by": user["name"], "at": now_iso(), "note": body.note})
+        # Atomik: klaim status dulu; stok ditambah HANYA jika klaim berhasil (cegah double receive)
+        claim = await db.refills.update_one({"id": rid, "status": "shipped"}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
+        if claim.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Refill sudah diproses. Muat ulang halaman.")
         for it in r["items"]:
             qty = it.get("received_qty") or 0
             if qty > 0:
                 await adjust_warehouse(it["product_id"], -qty)
                 await adjust_branch(r["branch_id"], it["product_id"], qty)
-        hist.append({"status": "completed", "by": user["name"], "at": now_iso(), "note": body.note})
-        await db.refills.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
     return await db.refills.find_one({"id": rid}, {"_id": 0})
 
 # ---------------- Stock Opname & Koreksi (Owner/Admin Gudang) ----------------
@@ -790,6 +800,8 @@ async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depen
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
     if r["branch_id"] != user["branch_id"]:
         raise HTTPException(status_code=403, detail="Akses ditolak")
+    if r["status"] == "completed":
+        raise HTTPException(status_code=409, detail="Restok sudah diproses. Muat ulang halaman.")
     if r["status"] not in ("prepared", "shipped"):
         raise HTTPException(status_code=400, detail="Barang belum disiapkan gudang")
     rec_map = {i.product_id: i.received_qty for i in body.items}
@@ -800,19 +812,20 @@ async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depen
         if not (body.note or "").strip():
             raise HTTPException(status_code=400, detail="Isi catatan ketidaksesuaian dulu")
         hist.append({"status": "disputed", "by": user["name"], "at": now_iso(), "note": body.note})
-        await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
+        claim = await db.restocks.update_one({"id": rid, "status": {"$in": ["prepared", "shipped"]}}, {"$set": {"items": r["items"], "status": "disputed", "history": hist}})
+        if claim.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Restok sudah diproses. Muat ulang halaman.")
     else:
-        eff_date = today_str()
-        closed = await db.closings.find_one({"branch_id": r["branch_id"], "date": eff_date})
-        if closed:
-            raise HTTPException(status_code=400, detail="Cabang ini sudah membuat closing untuk hari ini. Konfirmasi terima restok besok pagi agar stok awal besok terhitung benar & tidak mengubah closing yang sudah tersimpan.")
+        hist.append({"status": "completed", "by": user["name"], "at": now_iso(), "note": body.note})
+        # Atomik: hanya satu proses yang boleh mengubah status; stok ditambah HANYA jika klaim status berhasil
+        claim = await db.restocks.update_one({"id": rid, "status": {"$in": ["prepared", "shipped"]}}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
+        if claim.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Restok sudah diproses. Muat ulang halaman.")
         for it in r["items"]:
             qty = it.get("received_qty") or 0
             if qty > 0:
                 await adjust_warehouse(it["product_id"], -qty)
                 await adjust_branch(r["branch_id"], it["product_id"], qty)
-        hist.append({"status": "completed", "by": user["name"], "at": now_iso(), "note": body.note})
-        await db.restocks.update_one({"id": rid}, {"$set": {"items": r["items"], "status": "completed", "completed_at": now_iso(), "completed_date": today_str(), "history": hist}})
     return await db.restocks.find_one({"id": rid}, {"_id": 0})
 
 
@@ -928,6 +941,8 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
     if not c:
         raise HTTPException(status_code=404, detail="Closing tidak ditemukan")
     prods = await product_map()
+    latest = await db.closings.find_one({"branch_id": c["branch_id"]}, sort=[("created_at", -1)])
+    is_latest = bool(latest) and latest.get("id") == cid
     qty_map = {i.product_id: i.closing_qty for i in (body.items or [])}
     total_sold = 0
     total_omzet = 0.0
@@ -942,15 +957,20 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         it["omzet"] = it["sold"] * price
         it["hpp"] = it["sold"] * cost
         it["gross_profit"] = it["omzet"] - it["hpp"]
-        # Sinkronisasi ulang stok cabang ke angka revisi terbaru (bukan closing pertama)
-        await set_branch_stock(c["branch_id"], it["product_id"], it["closing"])
+        # Stok live cabang HANYA diubah bila closing ini adalah closing TERAKHIR cabang.
+        # Jika ada closing lebih baru setelahnya, catatan boleh diedit tapi stok live tidak disentuh.
+        if is_latest:
+            await set_branch_stock(c["branch_id"], it["product_id"], it["closing"])
         total_sold += it["sold"]
         total_omzet += it["omzet"]
         total_hpp += it["hpp"]
     total_gross = total_omzet - total_hpp
     cash = body.total_cash if body.total_cash is not None else c.get("total_cash", 0)
     qris = body.total_qris if body.total_qris is not None else c.get("total_qris", 0)
-    disc = body.discount if body.discount is not None else c.get("discount", 0)
+    b25 = body.bundling_25 if body.bundling_25 is not None else (c.get("bundling_25", 0) or 0)
+    b29 = body.bundling_29 if body.bundling_29 is not None else (c.get("bundling_29", 0) or 0)
+    partai = body.diskon_partai if body.diskon_partai is not None else (c.get("diskon_partai", 0) or 0)
+    disc = b25 * 1000 + b29 * 2000 + partai
     if body.operational_items is not None:
         op_items = [{"amount": o.amount or 0, "note": (o.note or "").strip()} for o in body.operational_items]
         ops = sum(o["amount"] for o in op_items)
@@ -964,7 +984,7 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
     selisih = money_in - total_omzet
     upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": total_omzet,
            "total_hpp": total_hpp, "total_gross_profit": total_gross,
-           "total_cash": cash, "total_qris": qris, "discount": disc, "operational_cost": ops, "operational_items": op_items,
+           "total_cash": cash, "total_qris": qris, "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai, "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
     await db.closings.update_one({"id": cid}, {"$set": upd})
     return await db.closings.find_one({"id": cid}, {"_id": 0})

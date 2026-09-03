@@ -193,6 +193,14 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Laporan Audit** menampilkan breakdown per cabang (di bawah Terjual/Omzet, di atas Selisih): Bundling 25k (paket=nominal), Bundling 28k (paket=nominal), Diskon Partai, Total Operasional + rincian per baris bila >1.
 - Terverifikasi testing_agent iterasi 21 (backend 4/4, frontend 100%). ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 29: Fix logika stok/closing/konkurensi)
+- **#1**: Hapus batasan "sudah closing hari ini" di receive restok — restok/refill bisa diterima kapan saja (window closing-ke-closing, bukan per hari).
+- **#2**: Receive restok & refill kini ATOMIK — status di-claim via `update_one({id,status in prepared/shipped})`; stok hanya ditambah bila claim berhasil (cegah double-receive/race). Item sudah diproses → HTTP 409.
+- **#3**: Edit closing kirim `bundling_25`/`bundling_29`/`diskon_partai` terpisah; total diskon dihitung ulang (b25*1000 + b29*2000 + partai) & semua field disimpan. Dialog koreksi (Audit & Profit) kini 3 field diskon terpisah.
+- **#4**: Form "Perlu Adjust" admin gudang menampilkan qty yang diubah staff (received_qty), bukan shipped_qty awal.
+- **#5 (utama)**: Edit closing hanya mengubah stok live cabang bila closing yang diedit adalah closing TERAKHIR cabang (`is_latest`). Bila bukan terakhir, catatan tetap ter-update tapi stok live TIDAK disentuh.
+- Terverifikasi testing_agent iterasi 22 (backend 6/6, frontend #4 OK, data uji dibersihkan). ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

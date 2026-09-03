@@ -24,7 +24,7 @@ export default function ProfitReport() {
     setEditDoc(c);
     const v = {}; c.items.forEach((it) => (v[it.product_id] = it.closing));
     setEditVals(v);
-    setMoney({ cash: c.total_cash || 0, qris: c.total_qris || 0, discount: c.discount || 0, operational: c.operational_cost || 0 });
+    setMoney({ cash: c.total_cash || 0, qris: c.total_qris || 0, bundling_25: c.bundling_25 || 0, bundling_29: c.bundling_29 || 0, diskon_partai: c.diskon_partai || 0 });
     setOpItems(c.operational_items && c.operational_items.length ? c.operational_items.map((o) => ({ amount: String(o.amount), note: o.note || "" })) : [{ amount: String(c.operational_cost || 0), note: "" }]);
   };
   const saveEdit = async () => {
@@ -32,7 +32,7 @@ export default function ProfitReport() {
     try {
       const items = editDoc.items.map((it) => ({ product_id: it.product_id, closing_qty: Number(editVals[it.product_id] || 0) }));
       const operational_items = opItems.map((r) => ({ amount: Number(r.amount) || 0, note: (r.note || "").trim() }));
-      await api.put(`/closings/${editDoc.id}`, { items, total_cash: Number(money.cash) || 0, total_qris: Number(money.qris) || 0, discount: Number(money.discount) || 0, operational_items });
+      await api.put(`/closings/${editDoc.id}`, { items, total_cash: Number(money.cash) || 0, total_qris: Number(money.qris) || 0, bundling_25: Number(money.bundling_25) || 0, bundling_29: Number(money.bundling_29) || 0, diskon_partai: Number(money.diskon_partai) || 0, operational_items });
       toast.success("Closing dikoreksi & dihitung ulang");
       setEditDoc(null); loadClosings();
     } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
@@ -51,8 +51,9 @@ export default function ProfitReport() {
     let sold = 0, omzet = 0;
     editDoc.items.forEach((it) => { const s = it.opening + it.refilled + (it.restocked || 0) - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
     const totalOp = opItems.reduce((a, r) => a + (Number(r.amount) || 0), 0);
-    const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + (Number(money.discount) || 0) + totalOp;
-    return { sold, omzet, profit: omzet - (Number(money.discount) || 0) - totalOp, selisih: moneyIn - omzet };
+    const disc = (Number(money.bundling_25) || 0) * 1000 + (Number(money.bundling_29) || 0) * 2000 + (Number(money.diskon_partai) || 0);
+    const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + disc + totalOp;
+    return { sold, omzet, profit: omzet - disc - totalOp, selisih: moneyIn - omzet };
   })() : null;
 
   return (
@@ -171,7 +172,9 @@ export default function ProfitReport() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div><label className="text-xs font-medium">Total Cash</label><input data-testid="edit-cash" type="number" value={money.cash} onChange={(e) => setMoney({ ...money, cash: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Total QRIS</label><input data-testid="edit-qris" type="number" value={money.qris} onChange={(e) => setMoney({ ...money, qris: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-xs font-medium">Diskon</label><input type="number" value={money.discount} onChange={(e) => setMoney({ ...money, discount: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Bundling 25k (paket)</label><input data-testid="edit-b25" type="number" min="0" value={money.bundling_25} onChange={(e) => setMoney({ ...money, bundling_25: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Bundling 28k (paket)</label><input data-testid="edit-b29" type="number" min="0" value={money.bundling_29} onChange={(e) => setMoney({ ...money, bundling_29: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Diskon Partai (Rp)</label><input data-testid="edit-partai" type="number" min="0" value={money.diskon_partai} onChange={(e) => setMoney({ ...money, diskon_partai: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
               <div>
                 <label className="text-xs font-medium">Biaya Operasional (rincian)</label>
