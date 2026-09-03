@@ -427,7 +427,8 @@ class SetInitialStockBody(BaseModel):
 
 @api.post("/stock/set-initial")
 async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_current_user)):
-    """Owner: set stok live (absolut) untuk Gudang Pusat / Cabang tanpa membuat dokumen restok/closing."""
+    """Owner: set stok live (absolut) untuk Gudang Pusat / Cabang tanpa membuat dokumen restok/closing operasional.
+    Untuk Cabang, dibuat 1 closing SINTETIS sebagai titik referensi (opening & window restok/refill dihitung dari sini)."""
     require_owner(user)
     if body.target == "warehouse":
         for it in body.items:
@@ -438,12 +439,28 @@ async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_
             raise HTTPException(status_code=404, detail="Cabang tidak ditemukan")
         for it in body.items:
             await set_branch_stock(body.target, it.product_id, max(0, it.qty))
+        prods = await product_map()
+        now = now_iso()
+        items = [{"product_id": it.product_id, "name": prods.get(it.product_id, {}).get("name", "?"),
+                  "price": prods.get(it.product_id, {}).get("price", 0), "cost": prods.get(it.product_id, {}).get("cost_price", 0),
+                  "opening": 0, "refilled": 0, "restocked": 0, "closing": max(0, it.qty),
+                  "sold": 0, "omzet": 0, "hpp": 0, "gross_profit": 0} for it in body.items]
+        doc = {"id": str(uuid.uuid4()), "branch_id": body.target, "branch_name": br["name"], "date": today_str(),
+               "items": items, "total_sold": 0, "total_omzet": 0.0, "total_hpp": 0.0, "total_gross_profit": 0.0,
+               "total_cash": 0, "total_qris": 0, "bundling_25": 0, "bundling_29": 0, "diskon_partai": 0,
+               "discount": 0, "operational_cost": 0, "operational_items": [],
+               "profit": 0, "net_profit": 0, "selisih": 0,
+               "synthetic": True, "created_by": f"{user['name']} (Set Stok Awal)", "created_by_id": user.get("id"), "created_at": now}
+        await db.closings.insert_one(doc)
     return {"ok": True, "updated": len(body.items)}
 
 def dedup_closings(docs: list) -> list:
-    """Safeguard: 1 record closing per (branch, tanggal, akun) — ambil yang paling baru."""
+    """Safeguard: 1 record closing per (branch, tanggal, akun) — ambil yang paling baru.
+    Closing sintetis (Set Stok Awal) DIKECUALIKAN dari laporan operasional."""
     seen = {}
     for c in docs:
+        if c.get("synthetic"):
+            continue
         key = (c.get("branch_id"), c.get("date"), c.get("created_by_id") or c.get("created_by"))
         prev = seen.get(key)
         if prev is None or (c.get("edited_at") or c.get("created_at") or "") >= (prev.get("edited_at") or prev.get("created_at") or ""):
@@ -751,10 +768,6 @@ async def restock_prefill(branch_id: str, user: dict = Depends(get_current_user)
     if last:
         for it in last.get("items", []):
             last_map[it["product_id"]] = it.get("closing", 0)
-    else:
-        # Belum ada closing (mis. setelah reset / Set Stok Awal): pakai branch_stock.qty sebagai titik awal
-        for r in await db.branch_stock.find({"branch_id": branch_id}).to_list(3000):
-            last_map[r["product_id"]] = r.get("qty", 0)
     prods = await db.products.find({"active": True}, {"_id": 0}).to_list(3000)
     prods.sort(key=lambda p: (p.get("name") or "").lower())
     out = [{"product_id": p["id"], "name": p["name"], "price": p.get("price", 0), "unit": p.get("unit", "pcs"),
@@ -866,10 +879,6 @@ async def closing_basis(branch_id: str, end_ts: str):
     if prev:
         for it in prev.get("items", []):
             opening_map[it["product_id"]] = it.get("closing", 0)
-    else:
-        # Belum ada closing (mis. setelah reset / Set Stok Awal): ambil stok awal dari branch_stock.qty
-        for r in await db.branch_stock.find({"branch_id": branch_id}).to_list(3000):
-            opening_map[r["product_id"]] = r.get("qty", 0)
 
     def in_window(ts):
         return bool(ts) and (prev_ts is None or ts > prev_ts) and ts <= end_ts

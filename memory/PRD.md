@@ -215,6 +215,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **closing_basis()** & **restock_prefill()**: bila belum ada closing sebelumnya (mis. setelah reset / Set Stok Awal), Stok Awal / qty terakhir kini diambil dari `branch_stock.qty` (bukan default 0). Form closing (opening/running) & form restok (sisa semalam) langsung membaca stok yang sudah diset.
 - Terverifikasi curl: set-initial branch-5 (tanpa closing) → prefill membaca 77 & 33 dari branch_stock. ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 33: Set Stok Awal pakai closing sintetis)
+- Dibatalkan fallback update-32 (opening dari branch_stock). `closing_basis()` & `restock_prefill()` kembali ke logika asli: selalu baca dari closing terakhir.
+- **Set Stok Awal (target Cabang)** kini menyimpan 1 **closing sintetis** ke koleksi `closings`: items[].closing = qty input, created_at = waktu set, flag `synthetic: True`. Jadi titik referensi `closing_basis`/`restock_prefill` (opening & prefill terbaca dari nilai Set Stok Awal; window restok/refill dihitung dari waktu set ke depan). `branch_stock.qty` tetap diupdate.
+- Closing sintetis DIKECUALIKAN dari semua laporan operasional via filter di `dedup_closings` (audit/profit/net-profit/trend/dashboard/finance). Target Gudang tetap set warehouse_stock saja (tanpa closing).
+- Terverifikasi curl (branch-5): prefill baca 77/33 dari sintetis; profit-summary tak terpengaruh; residu uji dibersihkan. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
