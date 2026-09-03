@@ -201,6 +201,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **#5 (utama)**: Edit closing hanya mengubah stok live cabang bila closing yang diedit adalah closing TERAKHIR cabang (`is_latest`). Bila bukan terakhir, catatan tetap ter-update tapi stok live TIDAK disentuh.
 - Terverifikasi testing_agent iterasi 22 (backend 6/6, frontend #4 OK, data uji dibersihkan). ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 30: Set Stok Awal + Export Stok Excel)
+- **Set Stok Awal** (Owner, /set-initial-stock): isi stok live absolut untuk Gudang Pusat / tiap Cabang tanpa membuat dokumen restok/closing. Dua mode: Manual per SKU (semua SKU aktif + input qty, simpan sekaligus) & Import Excel (.xlsx/.csv 2 kolom nama+qty; cocokkan nama; tampilkan daftar tidak cocok sebelum simpan). Endpoint `POST /api/stock/set-initial` (require_owner, qty di-clamp ≥0).
+- **Export Stok Excel**: tombol di Stok Gudang & Stok Cabang (per cabang) → unduh .xlsx (kolom Nama SKU, Qty) semua SKU aktif. Client-side via SheetJS (`xlsx`), util `src/lib/excel.js`.
+- Terverifikasi testing_agent iterasi 23 (backend 7/7, frontend 100%). Menu hanya untuk Owner; non-owner 403. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

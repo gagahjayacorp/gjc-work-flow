@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader } from "@/components/ui-kit";
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { exportStockXlsx } from "@/lib/excel";
+import { MagnifyingGlass, DownloadSimple } from "@phosphor-icons/react";
 
 export default function BranchStock() {
   const { isWarehouse, user } = useAuth();
@@ -17,10 +18,15 @@ export default function BranchStock() {
   useEffect(() => { if (branchId) api.get(`/branch-stock/${branchId}`).then((r) => setRows(r.data)); }, [branchId]);
 
   const filtered = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()));
+  const doExport = () => {
+    const bn = branches.find((b) => b.id === branchId)?.name || "Cabang";
+    exportStockXlsx(`Stok_${bn.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}.xlsx`, rows);
+  };
 
   return (
     <div>
-      <PageHeader title="Stok Cabang" subtitle="Stok terkini per cabang (data awal = stok akhir closing kemarin)." />
+      <PageHeader title="Stok Cabang" subtitle="Stok terkini per cabang (data awal = stok akhir closing kemarin)."
+        action={<button data-testid="export-branch-btn" onClick={doExport} className="h-10 px-4 rounded-md border border-border font-semibold flex items-center gap-2 hover:bg-slate-50 transition-colors"><DownloadSimple size={18} weight="bold" /> Export Excel</button>} />
       <div className="flex flex-wrap gap-3 mb-4">
         {isWarehouse && (
           <select data-testid="branch-select" value={branchId} onChange={(e) => setBranchId(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none">

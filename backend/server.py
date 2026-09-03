@@ -417,6 +417,29 @@ async def adjust_branch(branch_id: str, product_id: str, delta: int):
 async def set_branch_stock(branch_id: str, product_id: str, qty: int):
     await db.branch_stock.update_one({"branch_id": branch_id, "product_id": product_id}, {"$set": {"qty": qty}}, upsert=True)
 
+class SetStockItem(BaseModel):
+    product_id: str
+    qty: int
+
+class SetInitialStockBody(BaseModel):
+    target: str  # "warehouse" atau branch_id
+    items: List[SetStockItem]
+
+@api.post("/stock/set-initial")
+async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_current_user)):
+    """Owner: set stok live (absolut) untuk Gudang Pusat / Cabang tanpa membuat dokumen restok/closing."""
+    require_owner(user)
+    if body.target == "warehouse":
+        for it in body.items:
+            await db.warehouse_stock.update_one({"product_id": it.product_id}, {"$set": {"qty": max(0, it.qty)}}, upsert=True)
+    else:
+        br = await db.branches.find_one({"id": body.target})
+        if not br:
+            raise HTTPException(status_code=404, detail="Cabang tidak ditemukan")
+        for it in body.items:
+            await set_branch_stock(body.target, it.product_id, max(0, it.qty))
+    return {"ok": True, "updated": len(body.items)}
+
 def dedup_closings(docs: list) -> list:
     """Safeguard: 1 record closing per (branch, tanggal, akun) — ambil yang paling baru."""
     seen = {}

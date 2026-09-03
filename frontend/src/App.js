@@ -29,6 +29,7 @@ import PurchasesPage from "@/pages/PurchasesPage";
 import FinanceReport from "@/pages/FinanceReport";
 import PriceList from "@/pages/PriceList";
 import SupplierPO from "@/pages/SupplierPO";
+import SetInitialStock from "@/pages/SetInitialStock";
 
 const WH = ["owner", "warehouse_admin"];
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -54,6 +55,7 @@ function App() {
           <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
           <Route path="/price-list" element={page(<PriceList />, ["owner", "warehouse_admin", "branch_staff"])} />
           <Route path="/supplier-po" element={page(<SupplierPO />, ["owner"])} />
+          <Route path="/set-initial-stock" element={page(<SetInitialStock />, ["owner"])} />
           <Route path="/branch-stock" element={page(<BranchStock />, ["owner", "branch_staff"])} />
           <Route path="/warehouse" element={page(<WarehouseStock />, WH)} />
           <Route path="/inbound" element={page(<Inbound />, WH)} />

@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 23 — Set Stok Awal (Manual + Import Excel) and Export Stok Excel. Backend: 7/7 pytest passed. Frontend: manual & import save persist correctly, unmatched names shown & skipped, exports download with expected filenames, menu 'Set Stok Awal' visible only to Owner, admin gudang redirected from /set-initial-stock. No restock/closing docs created.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter23_set_initial_stock.py",
+    "/app/test_reports/pytest/iter23.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py POST /api/stock/set-initial does not validate qty >= 0 nor limit items list size; consider clamping to >= 0 and reasonable max items for safety.",
+    "SetInitialStock.js: when switching mode from manual to import, previously entered manual qty values are preserved but the import flow only saves matched items — this is fine, but consider clearing `parsed` when target changes (currently handled) and adding a confirmation before overwrite since operation is absolute/destructive.",
+    "readStockRows treats first row as header only by heuristic (checking substrings 'sku','nama','produk'); an xlsx with a non-standard header could be silently included as a data row. Not blocking."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter23_set_initial_stock.py"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100%"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123; Admin Gudang gudang@gagahjaya.com/gudang123; Staff cabang1@gagahjaya.com/cabang123",
+  "seed_data_creation": "Created /tmp/test_stock_import.xlsx (3 real SKUs + 2 unmatched); temp xlsx uploaded during test. Warehouse/Branch qty were mutated during test — teardown restored counts in pytest fixtures; frontend flows left Air Mineral 1500ml=100, Baterai AA=101, Cokelat Batang=102 at Gudang Pusat and Cabang-1 first SKU=321 (via manual then import). Main agent may want to reseed if needed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All new endpoints/UI work end-to-end. Public URL: https://stock-tracker-2200.preview.emergentagent.com. Login submit button label is 'Masuk' (no type=submit). Warehouse route is /warehouse (not /warehouse-stock). Set-initial payload: {target:'warehouse'|branch_id, items:[{product_id,qty}]}. Non-owners get 403; unknown branch_id -> 404.",
+  "rca of the issue": "N/A — no bugs found."
+}

@@ -1,0 +1,154 @@
+import { useEffect, useState } from "react";
+import api from "@/lib/api";
+import { PageHeader } from "@/components/ui-kit";
+import { readStockRows } from "@/lib/excel";
+import { MagnifyingGlass, FloppyDisk, UploadSimple, WarningCircle, ListChecks } from "@phosphor-icons/react";
+import { toast } from "sonner";
+
+export default function SetInitialStock() {
+  const [branches, setBranches] = useState([]);
+  const [target, setTarget] = useState("warehouse");
+  const [rows, setRows] = useState([]);
+  const [qty, setQty] = useState({});
+  const [q, setQ] = useState("");
+  const [mode, setMode] = useState("manual");
+  const [parsed, setParsed] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { api.get("/branches").then((r) => setBranches(r.data)); }, []);
+
+  const loadStock = () => {
+    const url = target === "warehouse" ? "/warehouse/stock" : `/branch-stock/${target}`;
+    api.get(url).then((r) => {
+      setRows(r.data);
+      const m = {}; r.data.forEach((x) => (m[x.product_id] = x.qty));
+      setQty(m); setParsed(null);
+    });
+  };
+  useEffect(() => { loadStock(); /* eslint-disable-next-line */ }, [target]);
+
+  const targetLabel = target === "warehouse" ? "Gudang Pusat" : (branches.find((b) => b.id === target)?.name || "Cabang");
+
+  const saveManual = async () => {
+    setSaving(true);
+    try {
+      const items = rows.map((r) => ({ product_id: r.product_id, qty: Number(qty[r.product_id]) || 0 }));
+      const res = await api.post("/stock/set-initial", { target, items });
+      toast.success(`Stok awal ${targetLabel} tersimpan (${res.data.updated} SKU)`);
+      loadStock();
+    } catch (e) { toast.error(e?.response?.data?.detail || "Gagal menyimpan"); } finally { setSaving(false); }
+  };
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const parsedRows = await readStockRows(file);
+      if (!parsedRows.length) return toast.error("File kosong / format tidak dikenali");
+      const byName = {}; rows.forEach((r) => (byName[r.name.toLowerCase().trim()] = r));
+      const matched = []; const unmatched = [];
+      parsedRows.forEach((pr) => {
+        const p = byName[pr.name.toLowerCase().trim()];
+        if (p) matched.push({ product_id: p.product_id, name: p.name, qty: pr.qty });
+        else unmatched.push(pr.name);
+      });
+      setParsed({ matched, unmatched });
+      toast.success(`${matched.length} SKU cocok, ${unmatched.length} tidak cocok`);
+    } catch (err) { toast.error("Gagal membaca file Excel"); }
+  };
+
+  const saveImport = async () => {
+    if (!parsed?.matched?.length) return;
+    setSaving(true);
+    try {
+      const items = parsed.matched.map((m) => ({ product_id: m.product_id, qty: m.qty }));
+      const res = await api.post("/stock/set-initial", { target, items });
+      toast.success(`Stok awal ${targetLabel} tersimpan dari Excel (${res.data.updated} SKU)`);
+      loadStock();
+    } catch (e) { toast.error(e?.response?.data?.detail || "Gagal menyimpan"); } finally { setSaving(false); }
+  };
+
+  const filtered = rows.filter((r) => r.name.toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <div>
+      <PageHeader title="Set Stok Awal" subtitle="Isi stok live Gudang/Cabang dari nol tanpa alur Restok. Menimpa stok saat ini, tidak membuat dokumen." />
+
+      <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-4 py-2.5 mb-4 text-sm flex items-start gap-2">
+        <WarningCircle size={18} className="mt-0.5 shrink-0" /> Menyimpan akan <b className="mx-1">menimpa</b> stok live {targetLabel} sesuai angka di bawah. Gunakan hanya saat reset/inisialisasi data.
+      </div>
+
+      <div className="flex flex-wrap gap-3 mb-4">
+        <select data-testid="target-select" value={target} onChange={(e) => setTarget(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none">
+          <option value="warehouse">Gudang Pusat</option>
+          {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <div className="flex rounded-md border border-border overflow-hidden">
+          <button data-testid="mode-manual" onClick={() => setMode("manual")} className={`h-10 px-4 text-sm font-semibold transition-colors ${mode === "manual" ? "bg-primary text-white" : "bg-white hover:bg-slate-50"}`}>Manual per SKU</button>
+          <button data-testid="mode-import" onClick={() => setMode("import")} className={`h-10 px-4 text-sm font-semibold transition-colors ${mode === "import" ? "bg-primary text-white" : "bg-white hover:bg-slate-50"}`}>Import Excel</button>
+        </div>
+      </div>
+
+      {mode === "manual" && (
+        <>
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <div className="relative flex-1 max-w-sm">
+              <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input data-testid="sis-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari produk..." className="w-full h-10 pl-10 pr-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+            </div>
+            <button data-testid="save-manual-btn" onClick={saveManual} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60"><FloppyDisk size={18} weight="bold" /> {saving ? "Menyimpan..." : "Simpan Semua"}</button>
+          </div>
+          <div className="bg-white border border-border rounded-md overflow-hidden max-h-[65vh] overflow-y-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider sticky top-0"><tr><th className="text-left px-4 py-3">Produk</th><th className="text-right px-4 py-3 w-32">Qty Stok</th></tr></thead>
+              <tbody>
+                {filtered.map((r) => (
+                  <tr key={r.product_id} className="border-t border-border hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-2 font-medium">{r.name}</td>
+                    <td className="px-4 py-2 text-right">
+                      <input data-testid={`sis-qty-${r.product_id}`} type="number" min="0" value={qty[r.product_id] ?? 0} onChange={(e) => setQty({ ...qty, [r.product_id]: e.target.value })} className="w-24 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none tabular-nums" />
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && <tr><td colSpan={2} className="px-4 py-10 text-center text-muted-foreground">Tidak ada SKU aktif.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {mode === "import" && (
+        <div className="space-y-4">
+          <div className="bg-white border border-border rounded-md p-4">
+            <p className="text-sm text-muted-foreground mb-3">Upload file Excel (.xlsx/.csv) dengan 2 kolom: <b>Nama SKU</b> dan <b>Qty</b>. Sistem mencocokkan nama dengan SKU aktif {targetLabel}.</p>
+            <label data-testid="import-file-label" className="inline-flex items-center gap-2 h-10 px-4 rounded-md border border-dashed border-primary text-primary font-semibold cursor-pointer hover:bg-red-50 transition-colors">
+              <UploadSimple size={18} weight="bold" /> Pilih File Excel
+              <input data-testid="import-file" type="file" accept=".xlsx,.xls,.csv" onChange={onFile} className="hidden" />
+            </label>
+          </div>
+
+          {parsed && (
+            <div className="bg-white border border-border rounded-md p-4 space-y-3" data-testid="import-preview">
+              <div className="flex items-center gap-2 text-sm font-semibold"><ListChecks size={18} className="text-green-600" /> {parsed.matched.length} SKU cocok & siap disimpan</div>
+              {parsed.unmatched.length > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded-md p-3" data-testid="import-unmatched">
+                  <div className="text-sm font-semibold text-red-700 mb-1">{parsed.unmatched.length} nama SKU tidak cocok (dilewati):</div>
+                  <div className="text-xs text-red-600 max-h-32 overflow-y-auto">{parsed.unmatched.map((n, i) => <div key={i}>• {n}</div>)}</div>
+                </div>
+              )}
+              {parsed.matched.length > 0 && (
+                <div className="max-h-48 overflow-y-auto border border-border rounded">
+                  <table className="w-full text-sm"><tbody>
+                    {parsed.matched.map((m) => (<tr key={m.product_id} className="border-t border-border first:border-t-0"><td className="px-3 py-1.5">{m.name}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums">{m.qty}</td></tr>))}
+                  </tbody></table>
+                </div>
+              )}
+              <button data-testid="save-import-btn" onClick={saveImport} disabled={saving || parsed.matched.length === 0} className="h-10 px-5 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60"><FloppyDisk size={18} weight="bold" /> {saving ? "Menyimpan..." : `Simpan ${parsed.matched.length} SKU`}</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

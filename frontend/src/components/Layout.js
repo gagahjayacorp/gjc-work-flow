@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
-  House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText,
+  House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText, Stack,
   Storefront, SignOut, List, X, ChartLineUp, Wallet, UsersThree, Buildings,
   Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag, FileText, TrendUp,
 } from "@phosphor-icons/react";
@@ -24,6 +24,7 @@ const GROUPS = [
     { to: "/inbound", label: "Barang Masuk", icon: Truck, roles: ["owner", "warehouse_admin"] },
     { to: "/supplier-po", label: "PO ke Supplier", icon: FileText, roles: ["owner"] },
     { to: "/opname", label: "Penyesuaian Stok", icon: ClipboardText, roles: ["owner", "warehouse_admin"] },
+    { to: "/set-initial-stock", label: "Set Stok Awal", icon: Stack, roles: ["owner"] },
   ] },
   { label: "Keuangan", items: [
     { to: "/finance", label: "Saldo & Arus Kas", icon: Bank, roles: ["owner"] },
