@@ -16,13 +16,21 @@ export default function RestokDetail() {
   const [correcting, setCorrecting] = useState(false);
   const [onlyQty, setOnlyQty] = useState(true);
 
-  const load = () => api.get(`/restocks/${id}`).then((res) => {
-    setR(res.data);
-    const v = {};
-    res.data.items.forEach((it) => { v[it.product_id] = it.received_qty != null ? it.received_qty : it.shipped_qty; });
-    setVals(v);
-  });
+  const load = () => api.get(`/restocks/${id}`).then((res) => setR(res.data));
   useEffect(() => { load(); }, [id]);
+
+  // Seed qty input deterministik dari data terbaru: status disputed/completed -> pakai received_qty (qty yang diubah staff),
+  // status prepared -> pakai shipped_qty (yang dikirim gudang). Menghindari nilai stale/desync.
+  useEffect(() => {
+    if (!r) return;
+    const preferReceived = ["disputed", "completed"].includes(r.status);
+    const v = {};
+    r.items.forEach((it) => {
+      const shp = it.shipped_qty ?? 0;
+      v[it.product_id] = preferReceived && it.received_qty != null ? it.received_qty : shp;
+    });
+    setVals(v);
+  }, [r]);
 
   if (!r) return <div className="text-muted-foreground">Memuat...</div>;
 
@@ -45,7 +53,7 @@ export default function RestokDetail() {
   const staffCanReceive = !isWarehouse && r.status === "prepared";
   const adminCanCorrect = isWarehouse && r.status === "completed";
   const editable = adminCanShip || staffCanReceive || correcting;
-  const startCorrect = () => { const v = {}; r.items.forEach((it) => (v[it.product_id] = it.received_qty ?? it.shipped_qty ?? 0)); setVals(v); setCorrecting(true); };
+  const startCorrect = () => setCorrecting(true);
   const doCorrect = async () => {
     const its = r.items.map((it) => ({ product_id: it.product_id, received_qty: Number(vals[it.product_id] || 0) }));
     try { await api.put(`/restocks/${id}/correct`, { items: its, note }); toast.success("Koreksi disimpan, selisih dikembalikan ke stok gudang"); setCorrecting(false); setNote(""); load(); }
@@ -77,7 +85,7 @@ export default function RestokDetail() {
               <div className="text-xs text-muted-foreground">Dikirim {it.shipped_qty ?? "-"}{showReceived ? ` · Diterima ${it.received_qty ?? "-"}` : ""}</div>
             </div>
             {editable ? (
-              <input data-testid={`restock-qty-input-${it.product_id}`} type="number" min="0" value={vals[it.product_id] ?? ""} onChange={(e) => setVals({ ...vals, [it.product_id]: e.target.value })} className="w-24 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              <input data-testid={`restock-qty-input-${it.product_id}`} type="number" min="0" value={vals[it.product_id] ?? ""} onChange={(e) => setVals((prev) => ({ ...prev, [it.product_id]: e.target.value }))} className="w-24 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             ) : (
               <div className={`w-24 shrink-0 text-right font-head font-bold tabular-nums ${showReceived && it.received_qty != null && it.received_qty !== it.shipped_qty ? "text-orange-600" : ""}`}>{showReceived ? (it.received_qty ?? "-") : (it.shipped_qty ?? "-")}</div>
             )}

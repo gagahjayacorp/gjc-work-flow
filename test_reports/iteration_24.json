@@ -1,0 +1,25 @@
+{
+  "summary": "Bug #4 (INTERMITTEN restock disputed → input harus tampilkan received_qty) telah diverifikasi DETERMINISTIK PASS di backend & frontend. Skenario: prepare shipped [A=5,B=8,C=8] → staff dispute received [5,5,5] → owner buka /restock/{id} 4x lewat URL langsung: input B=5 dan C=5 setiap kali (BUKAN 8). Sub-teks 'Dikirim 8 · Diterima 5' juga tampil. Regresi reship (ubah C→6, klik Kirim Ulang) sukses: status kembali 'prepared', shipped_qty terupdate. Regresi staff buka status 'prepared': input Qty Diterima ter-seed dari shipped_qty terbaru (5,5,6).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter24_disputed_received.py",
+    "/app/test_reports/pytest/iter24.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "RestokDetail.js useEffect seeding sudah status-aware & deterministik (preferReceived=['disputed','completed'] pakai received_qty dengan fallback shipped_qty; 'prepared' pakai shipped_qty). onChange memakai functional setVals(prev=>...) menghindari stale closure. Root cause intermiten sebelumnya kemungkinan karena seed dilakukan dari state stale/tanpa dependency pada r; sekarang di-drive oleh useEffect([r]).",
+    "Backend PUT /restocks/{rid}/receive dispute → item['received_qty'] = rec_map.get(pid, 0) memakai claim CAS pada status prepared/shipped — atomik & aman.",
+    "MINOR: PUT /restocks/{rid}/ship (reship) tidak mereset field received_qty item ke None (berbeda dari refill flow di line 597-598). Tidak mengganggu bug ini karena frontend sudah status-aware, tapi bisa membingungkan jika endpoint dikonsumsi client lain. Konsider it['received_qty']=None saat reship untuk konsistensi dengan refill."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter24_disputed_received.py"
+  ],
+  "success_rate": {"backend": "100% (1/1)", "frontend": "100% (4/4 deterministic reloads + reship + prepared-seed)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com/gudang123; Admin Gudang gudang@gagahjaya.com/gudang123; staff test dibuat via API dan dihapus di cleanup.",
+  "seed_data_creation": "Semua data test (branch TEST_BR_*, produk TEST_*, user test_staff_*@test.local, restok terkait, inbound, warehouse_stock, branch_stock) sudah dibersihkan lewat mongo delete_many di teardown & script bersih akhir.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Fix RestokDetail.js (useEffect status-aware seeding) telah tervalidasi deterministik. Jika ada bug serupa di RefillDetail.js, cek pola yang sama.",
+  "rca of the issue": "Sebelum fix, seeding vals kemungkinan dilakukan di dalam .then() load() dengan snapshot state lama (misal pakai vals lama sebagai basis), sehingga saat data restok berpindah status prepared→disputed, urutan render bisa membuat input menampilkan shipped_qty (stale). Fix pindahkan seeding ke useEffect([r]) yang dieksekusi setiap kali objek r berubah, dan memilih sumber (received_qty vs shipped_qty) berdasar r.status. Ditambah onChange functional setter menghindari stale closure. Test playwright memuat URL langsung 4x — semua konsisten menampilkan received_qty."
+}

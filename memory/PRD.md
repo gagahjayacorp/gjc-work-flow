@@ -206,6 +206,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Export Stok Excel**: tombol di Stok Gudang & Stok Cabang (per cabang) → unduh .xlsx (kolom Nama SKU, Qty) semua SKU aktif. Client-side via SheetJS (`xlsx`), util `src/lib/excel.js`.
 - Terverifikasi testing_agent iterasi 23 (backend 7/7, frontend 100%). Menu hanya untuk Owner; non-owner 403. ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 31: Separator ribuan + fix #4 intermiten)
+- **Separator ribuan** di form closing: Total Cash, Total QRIS, Diskon Partai, & Nominal Biaya Operasional pakai komponen `MoneyInput` (tampil "100.000", simpan digit murni). Mencegah salah input (100.000 vs 1.000.000).
+- **Fix #4 (intermiten)**: Form "Perlu Adjust" (restok disputed) admin gudang kini DETERMINISTIK menampilkan received_qty (qty staff), bukan shipped_qty. RestokDetail seed `vals` via `useEffect([r])` status-aware (disputed/completed→received, prepared→shipped) + onChange functional setter. Terverifikasi testing_agent iterasi 24 (4x reload konsisten).
+- ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
