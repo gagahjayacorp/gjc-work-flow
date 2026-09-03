@@ -211,6 +211,10 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Fix #4 (intermiten)**: Form "Perlu Adjust" (restok disputed) admin gudang kini DETERMINISTIK menampilkan received_qty (qty staff), bukan shipped_qty. RestokDetail seed `vals` via `useEffect([r])` status-aware (disputed/completed→received, prepared→shipped) + onChange functional setter. Terverifikasi testing_agent iterasi 24 (4x reload konsisten).
 - ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 32: Fallback stok awal ke branch_stock setelah reset)
+- **closing_basis()** & **restock_prefill()**: bila belum ada closing sebelumnya (mis. setelah reset / Set Stok Awal), Stok Awal / qty terakhir kini diambil dari `branch_stock.qty` (bukan default 0). Form closing (opening/running) & form restok (sisa semalam) langsung membaca stok yang sudah diset.
+- Terverifikasi curl: set-initial branch-5 (tanpa closing) → prefill membaca 77 & 33 dari branch_stock. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

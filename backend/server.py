@@ -751,6 +751,10 @@ async def restock_prefill(branch_id: str, user: dict = Depends(get_current_user)
     if last:
         for it in last.get("items", []):
             last_map[it["product_id"]] = it.get("closing", 0)
+    else:
+        # Belum ada closing (mis. setelah reset / Set Stok Awal): pakai branch_stock.qty sebagai titik awal
+        for r in await db.branch_stock.find({"branch_id": branch_id}).to_list(3000):
+            last_map[r["product_id"]] = r.get("qty", 0)
     prods = await db.products.find({"active": True}, {"_id": 0}).to_list(3000)
     prods.sort(key=lambda p: (p.get("name") or "").lower())
     out = [{"product_id": p["id"], "name": p["name"], "price": p.get("price", 0), "unit": p.get("unit", "pcs"),
@@ -862,6 +866,10 @@ async def closing_basis(branch_id: str, end_ts: str):
     if prev:
         for it in prev.get("items", []):
             opening_map[it["product_id"]] = it.get("closing", 0)
+    else:
+        # Belum ada closing (mis. setelah reset / Set Stok Awal): ambil stok awal dari branch_stock.qty
+        for r in await db.branch_stock.find({"branch_id": branch_id}).to_list(3000):
+            opening_map[r["product_id"]] = r.get("qty", 0)
 
     def in_window(ts):
         return bool(ts) and (prev_ts is None or ts > prev_ts) and ts <= end_ts
