@@ -44,3 +44,19 @@ export function StatusBadge({ status }) {
   const s = STATUS[status] || { label: status, cls: "bg-slate-100 text-slate-700" };
   return <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${s.cls}`}>{s.label}</span>;
 }
+
+// Input uang dengan pemisah ribuan otomatis (tampil "100.000", simpan string digit "100000")
+export function MoneyInput({ value, onChange, className, ...props }) {
+  const digits = value === "" || value == null ? "" : String(value).replace(/\D/g, "");
+  const display = digits === "" ? "" : Number(digits).toLocaleString("id-ID");
+  return (
+    <input
+      {...props}
+      type="text"
+      inputMode="numeric"
+      value={display}
+      onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+      className={className}
+    />
+  );
+}

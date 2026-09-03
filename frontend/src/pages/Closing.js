@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import api, { apiErr } from "@/lib/api";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { MagnifyingGlass, ClipboardText, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { OperationalRows } from "@/components/OperationalRows";
@@ -152,11 +152,11 @@ export default function Closing() {
             <div className="bg-white border border-border rounded-md p-4 space-y-3">
               <h3 className="font-head font-bold text-sm">Setoran Uang & Diskon</h3>
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-sm font-medium">Total Cash (Rp)</label><input data-testid="total-cash-input" type="number" min="0" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Total QRIS (Rp)</label><input data-testid="total-qris-input" type="number" min="0" value={qris} onChange={(e) => setQris(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Total Cash (Rp)</label><MoneyInput data-testid="total-cash-input" value={cash} onChange={setCash} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Total QRIS (Rp)</label><MoneyInput data-testid="total-qris-input" value={qris} onChange={setQris} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Bundling 25k (jml paket)</label><input data-testid="bundling-25-input" type="number" min="0" value={bundle25} onChange={(e) => setBundle25(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-sm font-medium">Bundling 28k (jml paket)</label><input data-testid="bundling-29-input" type="number" min="0" value={bundle29} onChange={(e) => setBundle29(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><input data-testid="diskon-partai-input" type="number" min="0" value={partai} onChange={(e) => setPartai(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-sm font-medium">Diskon Partai (Rp)</label><MoneyInput data-testid="diskon-partai-input" value={partai} onChange={setPartai} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
               <div className="pt-1">
                 <label className="text-sm font-medium">Biaya Operasional</label>
