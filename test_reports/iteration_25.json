@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend UI regression tested for 4 improvements requested. All PASS: (1) Koreksi dialogs in Laporan Audit & Laporan Profit are scrollable with save button visible/clickable. (2) Mobile viewport 390x844 on PO Supplier & Penyesuaian Stok Gudang shows product names wrapping on word boundaries (Air Mineral 1500ml, Deterjen Bubuk 800g) — no letter-per-line. (3) MoneyInput thousand separator works across AuditReport (audit-cash 2693000 -> '2.693.000', audit-qris '150.000', audit-partai '25.000'), ProfitReport (edit-cash '500.000'), Products (Harga Beli '100.000', Harga Jual '150.000'), OpexPage nominal '50.000', PurchasesPage total '75.000', FinancePage Saldo Awal '125.000'. (4) audit-export-{id} download successfully triggered file Closing_Cabang_1_2026-09-03.xlsx with no console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "MoneyInput onChange sends string of digits only; parent components should Number(v) before send. Verified pattern is used across all listed pages.",
+    "AuditReport.js DialogContent uses max-h-[92vh] overflow-y-auto and grid-cols-[minmax(0,1fr)] — ensures scroll on small viewports.",
+    "exportClosingDetailXlsx filename Closing_{branch}_{date}.xlsx works as expected."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "100%"},
+  "test_credentials": "Owner: gagahjayacorp@gmail.com / gudang123",
+  "seed_data_creation": "None. Only opened modals, did not press Simpan to avoid mutating live data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All 4 UI features verified visually and via data-testid selectors. Live closing data exists on 2026-09-03 for Cabang 1/2/3 which is useful for koreksi dialog tests. If verifying save flow (regression), can click save-audit-btn but note it will mutate live audit values.",
+  "rca of the issue": "N/A — no bugs found"
+}

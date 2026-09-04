@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { Plus, Trash, ShoppingCart, HandCoins } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -104,7 +104,7 @@ export default function PurchasesPage() {
             <div><label className="text-sm font-medium">Tanggal</label><input data-testid="purchase-date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Supplier</label><input data-testid="purchase-supplier" value={form.supplier} onChange={(e) => setForm({ ...form, supplier: e.target.value })} placeholder="cth: PT Sumber Makmur" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="purchase-desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="cth: Stok minuman & snack" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-            <div><label className="text-sm font-medium">Total Pembelian (Rp)</label><input data-testid="purchase-total" type="number" min="0" value={form.total_amount} onChange={(e) => setForm({ ...form, total_amount: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Total Pembelian (Rp)</label><MoneyInput data-testid="purchase-total" value={form.total_amount} onChange={(v) => setForm({ ...form, total_amount: v })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Jenis Pembayaran</label>
               <div className="mt-1 flex gap-2">
                 <button type="button" data-testid="pay-type-full" onClick={() => setForm({ ...form, payment_type: "full" })} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${form.payment_type === "full" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Bayar Lunas</button>
@@ -112,7 +112,7 @@ export default function PurchasesPage() {
               </div>
             </div>
             {form.payment_type === "dp" && (
-              <div><label className="text-sm font-medium">Nominal DP (Rp)</label><input data-testid="purchase-dp" type="number" min="0" value={form.dp_amount} onChange={(e) => setForm({ ...form, dp_amount: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+              <div><label className="text-sm font-medium">Nominal DP (Rp)</label><MoneyInput data-testid="purchase-dp" value={form.dp_amount} onChange={(v) => setForm({ ...form, dp_amount: v })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
                 {form.total_amount && form.dp_amount && Number(form.dp_amount) < Number(form.total_amount) && <p className="text-xs text-amber-600 mt-1">Sisa pembayaran: {rp(Number(form.total_amount) - Number(form.dp_amount))}</p>}
               </div>
             )}
@@ -125,7 +125,7 @@ export default function PurchasesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Bayar Sisa — {payFor?.supplier}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Sisa pembayaran saat ini: <b className="text-amber-600">{rp(payFor?.remaining || 0)}</b>. Nominal ini akan memotong Saldo Usaha Utama.</p>
-          <div><label className="text-sm font-medium">Nominal Bayar (Rp)</label><input data-testid="pay-amount-input" type="number" min="0" value={payAmt} onChange={(e) => setPayAmt(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          <div><label className="text-sm font-medium">Nominal Bayar (Rp)</label><MoneyInput data-testid="pay-amount-input" value={payAmt} onChange={(v) => setPayAmt(v)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           <DialogFooter><button data-testid="confirm-pay-btn" onClick={doPay} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Bayar</button></DialogFooter>
         </DialogContent>
       </Dialog>

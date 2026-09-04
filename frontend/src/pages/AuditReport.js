@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
-import { PageHeader, rp } from "@/components/ui-kit";
-import { MagnifyingGlass, PencilSimple, CaretDown, Scales } from "@phosphor-icons/react";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
+import { exportClosingDetailXlsx } from "@/lib/excel";
+import { MagnifyingGlass, PencilSimple, CaretDown, Scales, DownloadSimple } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { OperationalRows } from "@/components/OperationalRows";
@@ -90,6 +91,7 @@ export default function AuditReport() {
                 <div className="flex gap-2">
                   <button data-testid={`toggle-audit-${c.id}`} onClick={() => setExpanded({ ...expanded, [c.id]: !expanded[c.id] })} className="h-9 px-3 rounded-md border border-border text-sm font-semibold flex items-center gap-1 hover:bg-slate-50 transition-colors">Barang Terjual <CaretDown size={14} className={expanded[c.id] ? "rotate-180 transition-transform" : "transition-transform"} /></button>
                   <button data-testid={`audit-edit-${c.id}`} onClick={() => openEdit(c)} className="h-9 px-3 rounded-md border border-border text-primary font-semibold flex items-center gap-2 hover:bg-red-50 transition-colors"><PencilSimple size={16} weight="bold" /> Koreksi</button>
+                  <button data-testid={`audit-export-${c.id}`} onClick={() => exportClosingDetailXlsx(c)} className="h-9 px-3 rounded-md border border-border font-semibold flex items-center gap-2 hover:bg-slate-50 transition-colors"><DownloadSimple size={16} weight="bold" /> Export</button>
                 </div>
               </div>
               {expanded[c.id] && (
@@ -111,7 +113,7 @@ export default function AuditReport() {
       </div>
 
       <Dialog open={!!editDoc} onOpenChange={(o) => !o && setEditDoc(null)}>
-        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)]">
+        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)] max-h-[92vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Koreksi Stok / Omzet — {editDoc?.branch_name} ({editDoc?.date})</DialogTitle></DialogHeader>
           {editDoc && (
             <>
@@ -129,11 +131,11 @@ export default function AuditReport() {
                 })}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div><label className="text-xs font-medium">Total Cash</label><input data-testid="audit-cash" type="number" value={money.cash} onChange={(e) => setMoney({ ...money, cash: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-xs font-medium">Total QRIS</label><input data-testid="audit-qris" type="number" value={money.qris} onChange={(e) => setMoney({ ...money, qris: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Total Cash</label><MoneyInput data-testid="audit-cash" value={money.cash} onChange={(v) => setMoney({ ...money, cash: v })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Total QRIS</label><MoneyInput data-testid="audit-qris" value={money.qris} onChange={(v) => setMoney({ ...money, qris: v })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Bundling 25k (paket)</label><input data-testid="audit-b25" type="number" min="0" value={money.bundling_25} onChange={(e) => setMoney({ ...money, bundling_25: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Bundling 28k (paket)</label><input data-testid="audit-b29" type="number" min="0" value={money.bundling_29} onChange={(e) => setMoney({ ...money, bundling_29: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-xs font-medium">Diskon Partai (Rp)</label><input data-testid="audit-partai" type="number" min="0" value={money.diskon_partai} onChange={(e) => setMoney({ ...money, diskon_partai: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Diskon Partai (Rp)</label><MoneyInput data-testid="audit-partai" value={money.diskon_partai} onChange={(v) => setMoney({ ...money, diskon_partai: v })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
               <div>
                 <label className="text-xs font-medium">Biaya Operasional (rincian)</label>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { Plus, Trash, Wallet } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -68,7 +68,7 @@ export default function OpexPage() {
           <div className="space-y-3">
             <div><label className="text-sm font-medium">Tanggal</label><input data-testid="opex-date-input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="opex-desc-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="cth: Gaji karyawan, Listrik, Sewa" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-            <div><label className="text-sm font-medium">Nominal (Rp)</label><input data-testid="opex-amount-input" type="number" min="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Nominal (Rp)</label><MoneyInput data-testid="opex-amount-input" value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
           <DialogFooter><button data-testid="save-opex-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>

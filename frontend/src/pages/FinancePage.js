@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { Bank, Plus, Trash, ArrowDown, ArrowUp, Gear, Warning, TrendUp, TrendDown } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -128,7 +128,7 @@ export default function FinancePage() {
               </select>
             </div>
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="cashin-desc" value={cform.description} onChange={(e) => setForm({ ...cform, description: e.target.value })} placeholder="cth: Transfer dari rekening pribadi" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-            <div><label className="text-sm font-medium">Nominal (Rp)</label><input data-testid="cashin-amount" type="number" min="0" value={cform.amount} onChange={(e) => setForm({ ...cform, amount: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Nominal (Rp)</label><MoneyInput data-testid="cashin-amount" value={cform.amount} onChange={(v) => setForm({ ...cform, amount: v })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
           <DialogFooter><button data-testid="save-cashin-btn" onClick={saveCash} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
@@ -138,7 +138,7 @@ export default function FinancePage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Set Saldo Awal (Modal Awal)</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Titik mulai saldo usaha. Semua closing, uang masuk, OPEX, dan pembelian dihitung di atas nilai ini.</p>
-          <input data-testid="balance-input" type="number" value={balInput} onChange={(e) => setBalInput(e.target.value)} className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+          <MoneyInput data-testid="balance-input" value={balInput} onChange={(v) => setBalInput(v)} className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
           <DialogFooter><button data-testid="save-balance-btn" onClick={saveBal} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>

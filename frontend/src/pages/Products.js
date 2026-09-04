@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { Plus, PencilSimple, MagnifyingGlass, UploadSimple, Trash } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -123,8 +123,8 @@ export default function Products() {
             <div><label className="text-sm font-medium">Nama Produk / Varian</label><input data-testid="product-name-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="cth: Kopi Sachet - Mocha" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Satuan</label><input data-testid="product-unit-input" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div className="grid grid-cols-2 gap-3">
-              {isOwner && <div><label className="text-sm font-medium">Harga Beli (Rp)</label><input data-testid="product-cost-input" type="number" min="0" value={form.cost_price} onChange={(e) => setForm({ ...form, cost_price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>}
-              <div><label className="text-sm font-medium">Harga Jual (Rp)</label><input data-testid="product-price-input" type="number" min="0" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              {isOwner && <div><label className="text-sm font-medium">Harga Beli (Rp)</label><MoneyInput data-testid="product-cost-input" value={form.cost_price} onChange={(v) => setForm({ ...form, cost_price: v })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>}
+              <div><label className="text-sm font-medium">Harga Jual (Rp)</label><MoneyInput data-testid="product-price-input" value={form.price} onChange={(v) => setForm({ ...form, price: v })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div><label className="text-sm font-medium">Kode SKU</label><input data-testid="product-sku-input" value={form.sku_code} onChange={(e) => setForm({ ...form, sku_code: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>

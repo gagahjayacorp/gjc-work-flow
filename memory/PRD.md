@@ -221,6 +221,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Closing sintetis DIKECUALIKAN dari semua laporan operasional via filter di `dedup_closings` (audit/profit/net-profit/trend/dashboard/finance). Target Gudang tetap set warehouse_stock saja (tanpa closing).
 - Terverifikasi curl (branch-5): prefill baca 77/33 dari sintetis; profit-summary tak terpengaruh; residu uji dibersihkan. ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 34: Perbaikan UI (dialog, mobile, separator, export closing))
+- **#1** Dialog Koreksi Closing (Audit & Profit) kini scrollable (max-h-92vh overflow-y-auto) → tombol Simpan selalu terlihat & bisa diklik.
+- **#2** Nama produk di tabel mobile (PO Supplier, Penyesuaian Stok Gudang) pakai `break-normal` → tidak lagi terpotong per huruf.
+- **#3** Separator ribuan otomatis (komponen `MoneyInput`, tampil 2.693.000, simpan angka murni) di semua field nominal: koreksi Audit/Profit (Cash/QRIS/Diskon Partai), Products (Harga Beli/Jual), Purchases (Total/DP/Bayar), Finance (Nominal/Saldo), OPEX, Operasional closing.
+- **#4** Tombol Export per baris cabang di Laporan Audit → unduh Excel detail closing (semua SKU aktif: Nama/Stok Awal/Restok/Refill/Sisa Fisik/Terjual/Harga Jual/Omzet + ringkasan Terjual/Omzet/Cash/QRIS/rincian Diskon & Operasional/Selisih). Helper `exportClosingDetailXlsx`.
+- Terverifikasi testing_agent iterasi 25 (frontend 100%). ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

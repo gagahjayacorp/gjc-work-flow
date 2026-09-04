@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { ChartLineUp, TrendUp, Money, Scales, PencilSimple, WarningOctagon } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -145,7 +145,7 @@ export default function ProfitReport() {
       </div>
 
       <Dialog open={!!editDoc} onOpenChange={(o) => !o && setEditDoc(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Koreksi Closing — {editDoc?.branch_name} ({editDoc?.date})</DialogTitle></DialogHeader>
           {editDoc && (
             <>
@@ -170,11 +170,11 @@ export default function ProfitReport() {
                 </table>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div><label className="text-xs font-medium">Total Cash</label><input data-testid="edit-cash" type="number" value={money.cash} onChange={(e) => setMoney({ ...money, cash: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-xs font-medium">Total QRIS</label><input data-testid="edit-qris" type="number" value={money.qris} onChange={(e) => setMoney({ ...money, qris: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Total Cash</label><MoneyInput data-testid="edit-cash" value={money.cash} onChange={(v) => setMoney({ ...money, cash: v })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Total QRIS</label><MoneyInput data-testid="edit-qris" value={money.qris} onChange={(v) => setMoney({ ...money, qris: v })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Bundling 25k (paket)</label><input data-testid="edit-b25" type="number" min="0" value={money.bundling_25} onChange={(e) => setMoney({ ...money, bundling_25: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
                 <div><label className="text-xs font-medium">Bundling 28k (paket)</label><input data-testid="edit-b29" type="number" min="0" value={money.bundling_29} onChange={(e) => setMoney({ ...money, bundling_29: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-                <div><label className="text-xs font-medium">Diskon Partai (Rp)</label><input data-testid="edit-partai" type="number" min="0" value={money.diskon_partai} onChange={(e) => setMoney({ ...money, diskon_partai: e.target.value })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+                <div><label className="text-xs font-medium">Diskon Partai (Rp)</label><MoneyInput data-testid="edit-partai" value={money.diskon_partai} onChange={(v) => setMoney({ ...money, diskon_partai: v })} className="mt-1 w-full h-9 px-2 rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
               </div>
               <div>
                 <label className="text-xs font-medium">Biaya Operasional (rincian)</label>

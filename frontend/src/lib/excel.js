@@ -10,6 +10,42 @@ export function exportStockXlsx(filename, rows) {
   XLSX.writeFile(wb, filename);
 }
 
+// Export detail closing 1 cabang: semua SKU + ringkasan
+export function exportClosingDetailXlsx(c) {
+  const items = [...(c.items || [])].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const data = items.map((it) => ({
+    "Nama Produk": it.name,
+    "Stok Awal": it.opening || 0,
+    Restok: it.restocked || 0,
+    Refill: it.refilled || 0,
+    "Sisa Fisik": it.closing || 0,
+    Terjual: it.sold || 0,
+    "Harga Jual": it.price || 0,
+    Omzet: it.omzet || 0,
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  const ops = c.operational_items && c.operational_items.length ? c.operational_items : [{ note: "Operasional", amount: c.operational_cost || 0 }];
+  const summary = [
+    [],
+    ["RINGKASAN"],
+    ["Total Terjual", c.total_sold || 0],
+    ["Total Omzet", c.total_omzet || 0],
+    ["Total Cash", c.total_cash || 0],
+    ["Total QRIS", c.total_qris || 0],
+    ["Bundling 25k (paket)", c.bundling_25 || 0, (c.bundling_25 || 0) * 1000],
+    ["Bundling 28k (paket)", c.bundling_29 || 0, (c.bundling_29 || 0) * 2000],
+    ["Diskon Partai", c.diskon_partai || 0],
+    ...ops.map((o) => [`Operasional: ${o.note || "-"}`, o.amount || 0]),
+    ["Total Operasional", c.operational_cost || 0],
+    ["Selisih", c.selisih || 0],
+  ];
+  XLSX.utils.sheet_add_aoa(ws, summary, { origin: -1 });
+  ws["!cols"] = [{ wch: 32 }, { wch: 11 }, { wch: 9 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 12 }, { wch: 13 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Closing");
+  XLSX.writeFile(wb, `Closing_${(c.branch_name || "Cabang").replace(/\s+/g, "_")}_${c.date}.xlsx`);
+}
+
 // Baca file Excel/CSV: ambil kolom pertama (nama SKU) & kedua (qty). Lewati baris header.
 export async function readStockRows(file) {
   const buf = await file.arrayBuffer();
