@@ -228,6 +228,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **#4** Tombol Export per baris cabang di Laporan Audit → unduh Excel detail closing (semua SKU aktif: Nama/Stok Awal/Restok/Refill/Sisa Fisik/Terjual/Harga Jual/Omzet + ringkasan Terjual/Omzet/Cash/QRIS/rincian Diskon & Operasional/Selisih). Helper `exportClosingDetailXlsx`.
 - Terverifikasi testing_agent iterasi 25 (frontend 100%). ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 35: Mobile opname card + Laporan Profit summary + hapus Nett Profit)
+- **#1** Penyesuaian Stok Gudang (StockOpname.js): layout mobile diubah jadi kartu per produk (nama di atas, lalu Sistem/Qty Slop/Qty Bks/Total tersusun grid 4 kolom). Tabel horizontal tetap untuk desktop (header `hidden sm:flex`). Fix angka SISTEM menimpa nama produk.
+- **#2** Laporan Profit (ProfitReport.js): di bawah tabel cabang ditambah section ringkasan 3 baris — Total Gross Profit semua cabang, Total OPEX Eksternal (dari koleksi opex sesuai tanggal filter aktif), Net Profit Bisnis (Gross − OPEX). Judul & menu di-rename "Laporan Profit".
+- **#3** Menu & halaman "Laporan Nett Profit" dihapus total (sidebar Layout.js, route /net-profit di App.js, file NetProfitReport.js dihapus).
+- Task gabung PO+Pembelian Supplier DIBATALKAN atas permintaan user.
+- Terverifikasi via screenshot (mobile opname & profit summary). ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

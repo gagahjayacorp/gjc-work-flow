@@ -33,7 +33,6 @@ const GROUPS = [
     { to: "/audit", label: "Laporan Closing", icon: MagnifyingGlass, roles: ["owner"] },
     { to: "/finance-report", label: "Laporan Keuangan", icon: Receipt, roles: ["owner"] },
     { to: "/profit", label: "Laporan Profit", icon: ChartLineUp, roles: ["owner"] },
-    { to: "/net-profit", label: "Laporan Nett Profit", icon: TrendUp, roles: ["owner"] },
   ] },
   { label: "Manajemen", items: [
     { to: "/users", label: "Manajemen User", icon: UsersThree, roles: ["owner"] },

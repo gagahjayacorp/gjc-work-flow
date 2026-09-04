@@ -49,19 +49,33 @@ export default function StockOpname() {
         </select>
       </div>
       <div className="bg-white border border-border rounded-md max-h-[65vh] overflow-y-auto">
-        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-14 text-right">Sistem</span><span className="w-20 text-right">Qty Slop</span><span className="w-20 text-right">Qty Bks</span><span className="w-16 text-right">Total</span></div>
+        <div className="hidden sm:flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-14 text-right">Sistem</span><span className="w-20 text-right">Qty Slop</span><span className="w-20 text-right">Qty Bks</span><span className="w-16 text-right">Total</span></div>
         {rows.map((p) => {
           const cur = stock[p.id] ?? 0;
           const touched = isTouched(p.id);
           const total = computeQty(p.id);
           const changed = touched && total !== cur;
           return (
-            <div key={p.id} className={`flex items-center gap-2 px-3 py-2 border-t border-border ${changed ? "bg-amber-50" : ""}`}>
+            <div key={p.id} className={`flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-3 border-t border-border ${changed ? "bg-amber-50" : ""}`}>
               <div className="flex-1 min-w-0"><div className="font-medium break-normal">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}</div></div>
-              <div className={`w-14 text-right tabular-nums ${cur < 0 ? "text-red-600 font-bold" : "text-muted-foreground"}`}>{cur}</div>
-              <input data-testid={`opname-slop-${p.id}`} type="number" value={slopVals[p.id] ?? ""} placeholder="0" onChange={(e) => setSlopVals({ ...slopVals, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-              <input data-testid={`opname-bks-${p.id}`} type="number" value={bksVals[p.id] ?? ""} placeholder="0" onChange={(e) => setBksVals({ ...bksVals, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-              <div className={`w-16 text-right tabular-nums font-semibold ${touched ? "text-primary" : "text-muted-foreground"}`}>{touched ? total : "-"}</div>
+              <div className="grid grid-cols-4 sm:flex sm:items-center gap-2">
+                <div className="flex flex-col sm:block">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground sm:hidden mb-1">Sistem</span>
+                  <div className={`h-9 flex items-center sm:justify-end sm:w-14 tabular-nums ${cur < 0 ? "text-red-600 font-bold" : "text-muted-foreground"}`}>{cur}</div>
+                </div>
+                <div className="flex flex-col sm:block">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground sm:hidden mb-1">Qty Slop</span>
+                  <input data-testid={`opname-slop-${p.id}`} type="number" value={slopVals[p.id] ?? ""} placeholder="0" onChange={(e) => setSlopVals({ ...slopVals, [p.id]: e.target.value })} className="w-full sm:w-20 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                </div>
+                <div className="flex flex-col sm:block">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground sm:hidden mb-1">Qty Bks</span>
+                  <input data-testid={`opname-bks-${p.id}`} type="number" value={bksVals[p.id] ?? ""} placeholder="0" onChange={(e) => setBksVals({ ...bksVals, [p.id]: e.target.value })} className="w-full sm:w-20 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                </div>
+                <div className="flex flex-col sm:block">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground sm:hidden mb-1">Total</span>
+                  <div className={`h-9 flex items-center justify-end sm:w-16 tabular-nums font-semibold ${touched ? "text-primary" : "text-muted-foreground"}`}>{touched ? total : "-"}</div>
+                </div>
+              </div>
             </div>
           );
         })}

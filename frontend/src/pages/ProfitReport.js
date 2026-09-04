@@ -15,10 +15,16 @@ export default function ProfitReport() {
   const [money, setMoney] = useState({ cash: 0, qris: 0, discount: 0, operational: 0 });
   const [opItems, setOpItems] = useState([{ amount: "", note: "" }]);
   const [saving, setSaving] = useState(false);
+  const [opexTotal, setOpexTotal] = useState(0);
 
   const loadClosings = () => api.get("/closings", { params: { date } }).then((r) => setRows(r.data));
   useEffect(() => { api.get("/branches").then((r) => setBranches(r.data)); }, []);
   useEffect(() => { loadClosings(); }, [date]);
+  useEffect(() => {
+    api.get("/opex", { params: { month: date.slice(0, 7) } })
+      .then((r) => setOpexTotal(r.data.filter((o) => o.date === date).reduce((a, b) => a + (b.amount || 0), 0)))
+      .catch(() => setOpexTotal(0));
+  }, [date]);
 
   const openEdit = (c) => {
     setEditDoc(c);
@@ -58,7 +64,7 @@ export default function ProfitReport() {
 
   return (
     <div>
-      <PageHeader title="Laporan Profit Harian" subtitle="Rekap omzet & profit per cabang." action={
+      <PageHeader title="Laporan Profit" subtitle="Rekap omzet & profit per cabang." action={
         <input data-testid="profit-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
       } />
 
@@ -91,6 +97,21 @@ export default function ProfitReport() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-4 bg-white border border-border rounded-md overflow-hidden max-w-md" data-testid="profit-net-summary">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+          <span className="text-sm text-muted-foreground">Total Gross Profit (semua cabang)</span>
+          <span className="tabular-nums font-bold text-green-700" data-testid="summary-gross-profit">{rp(tot.profit)}</span>
+        </div>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+          <span className="text-sm text-muted-foreground">Total OPEX Eksternal</span>
+          <span className="tabular-nums font-semibold text-red-600" data-testid="summary-opex">− {rp(opexTotal)}</span>
+        </div>
+        <div className="flex items-center justify-between px-5 py-3 bg-primary text-white">
+          <span className="text-sm font-semibold">Net Profit Bisnis</span>
+          <span className="font-head text-xl font-extrabold tabular-nums" data-testid="summary-net-profit">{rp(tot.profit - opexTotal)}</span>
+        </div>
       </div>
 
       {(() => {
