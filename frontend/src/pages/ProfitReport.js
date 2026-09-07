@@ -13,6 +13,7 @@ const DAY = 86400000;
 export default function ProfitReport() {
   const [start, setStart] = useState(todayStr());
   const [end, setEnd] = useState(todayStr());
+  const [branchFilter, setBranchFilter] = useState("");
   const [rows, setRows] = useState([]);
   const [branches, setBranches] = useState([]);
   const [directSales, setDirectSales] = useState([]);
@@ -24,7 +25,7 @@ export default function ProfitReport() {
   const [opItems, setOpItems] = useState([{ amount: "", note: "" }]);
   const [saving, setSaving] = useState(false);
 
-  const range = { params: { start, end } };
+  const range = { params: { start, end, ...(branchFilter ? { branch_id: branchFilter } : {}) } };
   const loadClosings = () => api.get("/closings", range).then((r) => setRows(r.data));
   useEffect(() => {
     api.get("/branches").then((r) => setBranches(r.data));
@@ -33,9 +34,9 @@ export default function ProfitReport() {
   useEffect(() => {
     if (!start || !end || end < start) return;
     loadClosings();
-    api.get("/direct-sales", range).then((r) => setDirectSales(r.data)).catch(() => setDirectSales([]));
-    api.get("/opex", range).then((r) => setOpex(r.data)).catch(() => setOpex([]));
-  }, [start, end]);
+    api.get("/direct-sales", { params: { start, end } }).then((r) => setDirectSales(r.data)).catch(() => setDirectSales([]));
+    api.get("/opex", { params: { start, end } }).then((r) => setOpex(r.data)).catch(() => setOpex([]));
+  }, [start, end, branchFilter]);
 
   const openEdit = (c) => {
     setEditDoc(c);
@@ -61,7 +62,7 @@ export default function ProfitReport() {
     b.omzet += c.total_omzet; b.cash += (c.total_cash || 0); b.qris += (c.total_qris || 0); b.discount += c.discount; b.operational += c.operational_cost; b.profit += c.profit; b.sold += c.total_sold; b.selisih += (c.selisih || 0); b.closed = true;
     byBranch[c.branch_id] = b;
   });
-  const list = branches.map((br) => byBranch[br.id] || { name: br.name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false });
+  const list = branches.map((br) => ({ id: br.id, ...(byBranch[br.id] || { name: br.name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false }) }));
 
   // Penjualan Langsung Gudang — baris sejajar cabang
   const costMap = {}; products.forEach((p) => (costMap[p.id] = p.cost_price || 0));
@@ -76,11 +77,14 @@ export default function ProfitReport() {
   }, { sold: 0, hpp: 0, omzet: 0, discount: 0, cash: 0 });
   const dsRow = { name: "Penjualan Langsung Gudang", sold: dsAgg.sold, omzet: dsAgg.omzet, cash: dsAgg.cash, qris: 0, discount: dsAgg.discount, operational: 0, profit: dsAgg.omzet - dsAgg.hpp - dsAgg.discount, selisih: 0, closed: directSales.length > 0, isDirect: true };
 
-  const allRows = [...list, dsRow];
+  // Filter cabang: saat cabang dipilih → hanya baris cabang itu (tanpa Penjualan Langsung Gudang)
+  const allRows = branchFilter ? list.filter((b) => b.id === branchFilter) : [...list, dsRow];
   const tot = allRows.reduce((a, b) => ({ omzet: a.omzet + b.omzet, cash: a.cash + b.cash, qris: a.qris + b.qris, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
 
-  // OPEX proporsional: overlap hari antara periode item & range filter
-  const opexTotal = Math.round(opex.reduce((sum, o) => {
+  // OPEX proporsional: overlap hari antara periode item & range filter.
+  // Saat cabang dipilih → hanya OPEX ter-tag cabang itu (Head Office tidak dipotong).
+  const opexRelevant = branchFilter ? opex.filter((o) => o.target === branchFilter) : opex;
+  const opexTotal = Math.round(opexRelevant.reduce((sum, o) => {
     if (!o.start_date || !o.end_date) return sum;
     const os = parseD(o.start_date), oe = parseD(o.end_date), rs = parseD(start), re = parseD(end);
     const ovStart = os > rs ? os : rs;
@@ -104,6 +108,10 @@ export default function ProfitReport() {
     <div>
       <PageHeader title="Laporan Profit" subtitle="Rekap omzet & profit per cabang + penjualan langsung gudang." action={
         <div className="flex items-center gap-2 flex-wrap">
+          <select data-testid="profit-branch-filter" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+            <option value="">Semua Cabang</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
           <input data-testid="profit-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
           <span className="text-muted-foreground text-sm">s/d</span>
           <input data-testid="profit-end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
@@ -143,7 +151,7 @@ export default function ProfitReport() {
 
       <div className="mt-4 bg-white border border-border rounded-md overflow-hidden max-w-md" data-testid="profit-net-summary">
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-          <span className="text-sm text-muted-foreground">Total Gross Profit (semua cabang + gudang)</span>
+          <span className="text-sm text-muted-foreground">Total Gross Profit {branchFilter ? `(${allRows[0]?.name || "cabang"})` : "(semua cabang + gudang)"}</span>
           <span className="tabular-nums font-bold text-green-700" data-testid="summary-gross-profit">{rp(tot.profit)}</span>
         </div>
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">

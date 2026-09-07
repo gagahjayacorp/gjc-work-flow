@@ -1275,6 +1275,8 @@ class OpexBody(BaseModel):
     end_date: Optional[str] = None
     description: str
     amount: float
+    target: Optional[str] = "head_office"
+    target_name: Optional[str] = "Head Office"
 
 @api.post("/opex")
 async def create_opex(body: OpexBody, user: dict = Depends(get_current_user)):
@@ -1283,7 +1285,7 @@ async def create_opex(body: OpexBody, user: dict = Depends(get_current_user)):
     ed = body.end_date or end_of_month(sd)
     if ed < sd:
         raise HTTPException(status_code=400, detail="Tanggal selesai tidak boleh sebelum tanggal mulai")
-    doc = {"id": str(uuid.uuid4()), "date": sd, "start_date": sd, "end_date": ed, "description": body.description, "amount": body.amount, "created_by": user["name"], "created_at": now_iso()}
+    doc = {"id": str(uuid.uuid4()), "date": sd, "start_date": sd, "end_date": ed, "description": body.description, "amount": body.amount, "target": body.target or "head_office", "target_name": body.target_name or "Head Office", "created_by": user["name"], "created_at": now_iso()}
     await db.opex.insert_one(doc)
     doc.pop("_id", None)
     return doc
@@ -1642,6 +1644,8 @@ async def seed():
     async for o in db.opex.find({"start_date": {"$exists": False}}):
         sd = o.get("date") or today_str()
         await db.opex.update_one({"_id": o["_id"]}, {"$set": {"start_date": sd, "end_date": end_of_month(sd)}})
+    # migrate legacy OPEX target: default Head Office
+    await db.opex.update_many({"target": {"$exists": False}}, {"$set": {"target": "head_office", "target_name": "Head Office"}})
 
 @app.on_event("startup")
 async def on_startup():

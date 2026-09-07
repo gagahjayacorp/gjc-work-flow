@@ -242,6 +242,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - TIDAK mengubah kalkulasi stok/omzet/gross profit/closing cabang (sesuai instruksi).
 - Terverifikasi: curl (default end_of_month, range overlap, migrasi) + screenshot (range 07-01..07-05 → OPEX proporsional Rp1.000.000 = 3.1jt×5/31 + 1jt×5/10 ✓). Data uji dibersihkan. ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 37: OPEX field Tujuan + filter Cabang di Laporan Profit)
+- **#1 Field Tujuan OPEX**: Form Biaya Operasional kini punya dropdown "Tujuan" (Head Office + per cabang), default Head Office. Disimpan sbg `target` (id/head_office) + `target_name`. Tabel OPEX tampilkan badge Tujuan. Migrasi legacy OPEX otomatis di startup: target=head_office/"Head Office" — diverifikasi terbaca benar.
+- **#2 Filter Cabang di Laporan Profit**: Dropdown Semua Cabang + per cabang. Semua Cabang → tampilan & kalkulasi seperti sebelumnya (semua OPEX masuk Net Profit). Cabang tertentu → tabel hanya baris cabang itu (tanpa Penjualan Langsung Gudang), OPEX yang dipotong hanya yang ter-tag cabang tsb (Head Office tidak dipotong). Alokasi proporsional per hari overlap tetap. `/closings` di-scope via param branch_id.
+- TIDAK mengubah kalkulasi stok/omzet/gross profit/selisih/closing cabang.
+- Terverifikasi: curl (target field, migrasi default) + screenshot (Semua=OPEX 6,2jt; Cabang 1=OPEX 3,1jt, HO dikecualikan ✓). Data uji dibersihkan. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
