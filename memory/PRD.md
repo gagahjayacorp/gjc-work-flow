@@ -248,6 +248,17 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - TIDAK mengubah kalkulasi stok/omzet/gross profit/selisih/closing cabang.
 - Terverifikasi: curl (target field, migrasi default) + screenshot (Semua=OPEX 6,2jt; Cabang 1=OPEX 3,1jt, HO dikecualikan ✓). Data uji dibersihkan. ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 38: Tracking Saldo Cash & Rekening)
+- Split balance jadi 2 akun: **Cash** & **Rekening** (bank). Owner aktifkan via Saldo page (set saldo awal Cash+Rekening). Tracking mulai dari aktivasi — TIDAK migrasi data historis.
+- Metode pembayaran (Cash/Transfer) di: Penjualan Langsung Gudang (in), OPEX (out), Pembayaran Supplier (out, di form buat & bayar sisa). Cash→saldo Cash, Transfer→saldo Rekening.
+- **Setor Tunai**: pindah dana Cash→Rekening (Cash −, Rekening +).
+- Closing cabang otomatis: Cash→saldo Cash, QRIS→saldo Rekening (hanya closing yang dibuat setelah fitur aktif; edit closing lama tidak inject saldo).
+- **Penyesuaian Saldo**: owner set nilai saldo yang benar → sistem catat selisih sbg move "Penyesuaian Saldo".
+- Saldo page tampilkan: Total (Cash+Rekening), breakdown Cash | Rekening.
+- Backend: koleksi `balance_moves` + settings key `balance`. Endpoint /api/finance/balances, /balances/init, /balances/adjust, /setor-tunai, /balance-moves. Helper `add_balance_move` gated pada aktivasi; delete transaksi → clear moves (idempotent per ref).
+- TIDAK mengubah kalkulasi stok/omzet/gross profit/selisih/closing.
+- Terverifikasi: testing_agent iteration_26 (backend 14/14 pass, frontend 100%, no bugs). Preview direset ke INACTIVE. ⚠️ Perlu Republish/Deploy; owner aktifkan saldo di production.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.

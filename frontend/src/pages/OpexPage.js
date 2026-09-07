@@ -17,7 +17,7 @@ export default function OpexPage() {
   const [branches, setBranches] = useState([]);
   const [open, setOpen] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
-  const [form, setForm] = useState({ start_date: today, end_date: endOfMonth(today), description: "", amount: "", target: "head_office" });
+  const [form, setForm] = useState({ start_date: today, end_date: endOfMonth(today), description: "", amount: "", target: "head_office", payment_method: "cash" });
 
   const load = () => api.get("/opex", { params: { month } }).then((r) => setItems(r.data));
   useEffect(() => { load(); }, [month]);
@@ -31,11 +31,11 @@ export default function OpexPage() {
     if (!form.start_date || !form.end_date) return toast.error("Periode wajib diisi");
     if (form.end_date < form.start_date) return toast.error("Tanggal selesai tidak boleh sebelum tanggal mulai");
     try {
-      await api.post("/opex", { start_date: form.start_date, end_date: form.end_date, description: form.description, amount: Number(form.amount), target: form.target, target_name: targetName(form.target) });
+      await api.post("/opex", { start_date: form.start_date, end_date: form.end_date, description: form.description, amount: Number(form.amount), target: form.target, target_name: targetName(form.target), payment_method: form.payment_method });
       toast.success("Biaya operasional ditambahkan");
       setOpen(false);
       const t = new Date().toISOString().slice(0, 10);
-      setForm({ start_date: t, end_date: endOfMonth(t), description: "", amount: "", target: "head_office" }); load();
+      setForm({ start_date: t, end_date: endOfMonth(t), description: "", amount: "", target: "head_office", payment_method: "cash" }); load();
     } catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -88,6 +88,12 @@ export default function OpexPage() {
             </div>
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="opex-desc-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="cth: Gaji karyawan, Listrik, Sewa" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Tujuan</label><select data-testid="opex-target-input" value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none"><option value="head_office">Head Office</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+            <div><label className="text-sm font-medium">Metode Pembayaran</label>
+              <div className="mt-1 flex gap-2">
+                <button type="button" data-testid="opex-method-cash" onClick={() => setForm({ ...form, payment_method: "cash" })} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${form.payment_method === "cash" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Cash</button>
+                <button type="button" data-testid="opex-method-transfer" onClick={() => setForm({ ...form, payment_method: "transfer" })} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${form.payment_method === "transfer" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Transfer</button>
+              </div>
+            </div>
             <div><label className="text-sm font-medium">Nominal (Rp)</label><MoneyInput data-testid="opex-amount-input" value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
           <DialogFooter><button data-testid="save-opex-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>

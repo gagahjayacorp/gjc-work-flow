@@ -47,6 +47,35 @@ def now_iso() -> str:
 def today_str() -> str:
     return date.today().isoformat()
 
+async def balance_activated() -> bool:
+    s = await db.settings.find_one({"key": "balance"})
+    return bool(s and s.get("activated"))
+
+async def add_balance_move(ref, account, direction, amount, date, category, description=""):
+    """Catat pergerakan saldo Cash/Rekening. Hanya aktif jika fitur sudah diaktifkan owner."""
+    if not amount or amount <= 0:
+        return
+    if not await balance_activated():
+        return
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": ref, "account": account,
+        "direction": direction, "amount": float(amount), "date": date or today_str(),
+        "category": category, "description": description or "", "created_at": now_iso()})
+
+async def clear_balance_moves(ref):
+    await db.balance_moves.delete_many({"ref": ref})
+
+async def compute_balances():
+    s = await db.settings.find_one({"key": "balance"}) or {}
+    cash = float(s.get("cash_opening", 0.0))
+    bank = float(s.get("bank_opening", 0.0))
+    async for m in db.balance_moves.find({}):
+        delta = m.get("amount", 0) if m.get("direction") == "in" else -m.get("amount", 0)
+        if m.get("account") == "cash":
+            cash += delta
+        else:
+            bank += delta
+    return cash, bank, bool(s.get("activated"))
+
 def end_of_month(d: str) -> str:
     y, m = int(d[:4]), int(d[5:7])
     last = calendar.monthrange(y, m)[1]
@@ -970,6 +999,8 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
            "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now}
     await db.closings.insert_one(doc)
+    await add_balance_move(doc["id"], "cash", "in", cash, d, "Closing Cabang", user.get("branch_name") or "")
+    await add_balance_move(doc["id"], "bank", "in", qris, d, "Closing Cabang (QRIS)", user.get("branch_name") or "")
     doc.pop("_id", None)
     return doc
 
@@ -1033,6 +1064,10 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
            "total_cash": cash, "total_qris": qris, "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai, "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
     await db.closings.update_one({"id": cid}, {"$set": upd})
+    if await db.balance_moves.count_documents({"ref": cid}):
+        await clear_balance_moves(cid)
+        await add_balance_move(cid, "cash", "in", cash, c["date"], "Closing Cabang", c.get("branch_name") or "")
+        await add_balance_move(cid, "bank", "in", qris, c["date"], "Closing Cabang (QRIS)", c.get("branch_name") or "")
     return await db.closings.find_one({"id": cid}, {"_id": 0})
 
 # ---------------- Penjualan Langsung Gudang (Direct Sale) ----------------
@@ -1045,6 +1080,7 @@ class DirectSaleBody(BaseModel):
     date: Optional[str] = None
     note: Optional[str] = ""
     discount: Optional[float] = 0
+    payment_method: Optional[str] = "cash"  # "cash" | "transfer"
     items: List[DirectSaleItem]
 
 @api.post("/direct-sales")
@@ -1068,8 +1104,11 @@ async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_curr
     subtotal = total
     total = max(0.0, subtotal - discount)
     doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "note": body.note or "",
-           "items": items, "subtotal": subtotal, "discount": discount, "total": total, "created_by": user["name"], "created_at": now_iso()}
+           "items": items, "subtotal": subtotal, "discount": discount, "total": total,
+           "payment_method": body.payment_method or "cash", "created_by": user["name"], "created_at": now_iso()}
     await db.direct_sales.insert_one(doc)
+    acct = "bank" if (body.payment_method == "transfer") else "cash"
+    await add_balance_move(doc["id"], acct, "in", total, doc["date"], "Penjualan Langsung", body.note or "")
     doc.pop("_id", None)
     return doc
 
@@ -1091,6 +1130,7 @@ async def delete_direct_sale(sid: str, user: dict = Depends(get_current_user)):
         for it in s.get("items", []):
             await adjust_warehouse(it["product_id"], it.get("qty", 0))
         await db.direct_sales.delete_one({"id": sid})
+        await clear_balance_moves(sid)
     return {"ok": True}
 
 
@@ -1277,6 +1317,7 @@ class OpexBody(BaseModel):
     amount: float
     target: Optional[str] = "head_office"
     target_name: Optional[str] = "Head Office"
+    payment_method: Optional[str] = "cash"  # "cash" | "transfer"
 
 @api.post("/opex")
 async def create_opex(body: OpexBody, user: dict = Depends(get_current_user)):
@@ -1285,8 +1326,10 @@ async def create_opex(body: OpexBody, user: dict = Depends(get_current_user)):
     ed = body.end_date or end_of_month(sd)
     if ed < sd:
         raise HTTPException(status_code=400, detail="Tanggal selesai tidak boleh sebelum tanggal mulai")
-    doc = {"id": str(uuid.uuid4()), "date": sd, "start_date": sd, "end_date": ed, "description": body.description, "amount": body.amount, "target": body.target or "head_office", "target_name": body.target_name or "Head Office", "created_by": user["name"], "created_at": now_iso()}
+    doc = {"id": str(uuid.uuid4()), "date": sd, "start_date": sd, "end_date": ed, "description": body.description, "amount": body.amount, "target": body.target or "head_office", "target_name": body.target_name or "Head Office", "payment_method": body.payment_method or "cash", "created_by": user["name"], "created_at": now_iso()}
     await db.opex.insert_one(doc)
+    acct = "bank" if (body.payment_method == "transfer") else "cash"
+    await add_balance_move(doc["id"], acct, "out", body.amount, sd, "OPEX", body.description)
     doc.pop("_id", None)
     return doc
 
@@ -1306,6 +1349,7 @@ async def list_opex(month: Optional[str] = None, start: Optional[str] = None, en
 async def delete_opex(oid: str, user: dict = Depends(get_current_user)):
     require_owner(user)
     await db.opex.delete_one({"id": oid})
+    await clear_balance_moves(oid)
     return {"ok": True}
 
 @api.get("/reports/profit-summary")
@@ -1374,10 +1418,27 @@ class PurchaseBody(BaseModel):
     total_amount: float
     payment_type: str  # "full" | "dp"
     dp_amount: Optional[float] = 0
+    payment_method: Optional[str] = "cash"  # "cash" | "transfer"
 
 class PayBody(BaseModel):
     date: Optional[str] = None
     amount: float
+    payment_method: Optional[str] = "cash"  # "cash" | "transfer"
+
+# ---------------- Cash / Rekening Balance Tracking ----------------
+class BalanceInitBody(BaseModel):
+    cash: float = 0
+    bank: float = 0
+
+class BalanceAdjustBody(BaseModel):
+    account: str  # "cash" | "bank"
+    target: float
+    note: Optional[str] = ""
+
+class SetorTunaiBody(BaseModel):
+    date: Optional[str] = None
+    amount: float
+    note: Optional[str] = ""
 
 async def get_opening_balance() -> float:
     s = await db.settings.find_one({"key": "finance"})
@@ -1552,6 +1613,8 @@ async def create_purchase(body: PurchaseBody, user: dict = Depends(get_current_u
            "remaining": remaining, "status": status, "payments": payments,
            "created_by": user["name"], "created_at": now_iso()}
     await db.purchases.insert_one(doc)
+    acct = "bank" if (body.payment_method == "transfer") else "cash"
+    await add_balance_move(doc["id"], acct, "out", paid, d, "Pembelian Supplier", body.supplier.strip())
     doc.pop("_id", None)
     return doc
 
@@ -1575,20 +1638,81 @@ async def pay_purchase(pid: str, body: PayBody, user: dict = Depends(get_current
     new_remaining = max(0.0, p.get("total_amount", 0) - paid)
     status = "lunas" if new_remaining <= 0.001 else "belum_lunas"
     await db.purchases.update_one({"id": pid}, {"$set": {"payments": payments, "paid_amount": paid, "remaining": new_remaining, "status": status}})
+    acct = "bank" if (body.payment_method == "transfer") else "cash"
+    await add_balance_move(pid, acct, "out", body.amount, d, "Pembelian Supplier", p.get("supplier", ""))
     return await db.purchases.find_one({"id": pid}, {"_id": 0})
 
 @api.delete("/finance/purchases/{pid}")
 async def delete_purchase(pid: str, user: dict = Depends(get_current_user)):
     require_owner(user)
     await db.purchases.delete_one({"id": pid})
+    await clear_balance_moves(pid)
     return {"ok": True}
+
+@api.get("/finance/balances")
+async def get_balances(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    cash, bank, activated = await compute_balances()
+    s = await db.settings.find_one({"key": "balance"}) or {}
+    return {"activated": activated, "cash": cash, "bank": bank, "total": cash + bank,
+            "cash_opening": float(s.get("cash_opening", 0.0)), "bank_opening": float(s.get("bank_opening", 0.0))}
+
+@api.post("/finance/balances/init")
+async def init_balances(body: BalanceInitBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.settings.update_one({"key": "balance"},
+        {"$set": {"cash_opening": float(body.cash), "bank_opening": float(body.bank),
+                  "activated": True, "activated_at": now_iso()}}, upsert=True)
+    cash, bank, activated = await compute_balances()
+    return {"activated": activated, "cash": cash, "bank": bank, "total": cash + bank}
+
+@api.post("/finance/balances/adjust")
+async def adjust_balance(body: BalanceAdjustBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if body.account not in ("cash", "bank"):
+        raise HTTPException(status_code=400, detail="Akun tidak valid")
+    if not await balance_activated():
+        raise HTTPException(status_code=400, detail="Aktifkan pelacakan saldo terlebih dahulu")
+    cash, bank, _ = await compute_balances()
+    current = cash if body.account == "cash" else bank
+    delta = float(body.target) - current
+    if abs(delta) < 0.0001:
+        return {"ok": True, "delta": 0}
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": f"adjust-{uuid.uuid4()}",
+        "account": body.account, "direction": "in" if delta > 0 else "out", "amount": abs(delta),
+        "date": today_str(), "category": "Penyesuaian Saldo", "description": body.note or "",
+        "created_at": now_iso()})
+    return {"ok": True, "delta": delta}
+
+@api.post("/finance/setor-tunai")
+async def setor_tunai(body: SetorTunaiBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if not await balance_activated():
+        raise HTTPException(status_code=400, detail="Aktifkan pelacakan saldo terlebih dahulu")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    ref = f"setor-{uuid.uuid4()}"
+    d = body.date or today_str()
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": ref, "account": "cash",
+        "direction": "out", "amount": float(body.amount), "date": d, "category": "Setor Tunai",
+        "description": body.note or "", "created_at": now_iso()})
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": ref, "account": "bank",
+        "direction": "in", "amount": float(body.amount), "date": d, "category": "Setor Tunai",
+        "description": body.note or "", "created_at": now_iso()})
+    return {"ok": True}
+
+@api.get("/finance/balance-moves")
+async def list_balance_moves(limit: int = 50, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    return await db.balance_moves.find({}, {"_id": 0}).sort("created_at", -1).to_list(limit)
 
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):
     require_owner(user)
-    for coll in ("closings", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in", "opname_logs"):
+    for coll in ("closings", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in", "opname_logs", "balance_moves"):
         await db[coll].delete_many({})
     await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": 0.0}}, upsert=True)
+    await db.settings.update_one({"key": "balance"}, {"$set": {"activated": False, "cash_opening": 0.0, "bank_opening": 0.0}}, upsert=True)
     return {"ok": True}
 
 

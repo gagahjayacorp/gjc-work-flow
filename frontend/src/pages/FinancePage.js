@@ -1,25 +1,57 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
-import { Bank, Plus, Trash, ArrowDown, ArrowUp, Gear, Warning, TrendUp, TrendDown } from "@phosphor-icons/react";
+import { Bank, Plus, Trash, ArrowDown, ArrowUp, Gear, Warning, TrendUp, TrendDown, Money, Wallet, ArrowsLeftRight, Sliders } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export default function FinancePage() {
   const [sum, setSum] = useState(null);
+  const [bal, setBal] = useState(null);
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [cashIn, setCashIn] = useState([]);
   const [openCash, setOpenCash] = useState(false);
   const [openBal, setOpenBal] = useState(false);
   const [openReset, setOpenReset] = useState(false);
+  const [openInit, setOpenInit] = useState(false);
+  const [openAdjust, setOpenAdjust] = useState(false);
+  const [openSetor, setOpenSetor] = useState(false);
+  const [initForm, setInitForm] = useState({ cash: "", bank: "" });
+  const [adjForm, setAdjForm] = useState({ account: "cash", target: "", note: "" });
+  const [setorForm, setSetorForm] = useState({ amount: "", note: "" });
   const [cform, setForm] = useState({ date: new Date().toISOString().slice(0, 10), source: "Transfer", description: "", amount: "" });
   const [balInput, setBalInput] = useState("");
   const [resetText, setResetText] = useState("");
 
   const loadSummary = () => api.get("/finance/summary").then((r) => setSum(r.data));
+  const loadBalances = () => api.get("/finance/balances").then((r) => setBal(r.data));
   const loadCashIn = () => api.get("/finance/cash-in", { params: { month } }).then((r) => setCashIn(r.data));
-  useEffect(() => { loadSummary(); }, []);
+  useEffect(() => { loadSummary(); loadBalances(); }, []);
   useEffect(() => { loadCashIn(); }, [month]);
+
+  const saveInit = async () => {
+    try {
+      await api.post("/finance/balances/init", { cash: Number(initForm.cash) || 0, bank: Number(initForm.bank) || 0 });
+      toast.success("Saldo awal Cash & Rekening diaktifkan");
+      setOpenInit(false); loadBalances();
+    } catch (e) { toast.error(apiErr(e)); }
+  };
+  const saveAdjust = async () => {
+    if (adjForm.target === "") return toast.error("Isi nominal saldo yang benar");
+    try {
+      await api.post("/finance/balances/adjust", { account: adjForm.account, target: Number(adjForm.target) || 0, note: adjForm.note });
+      toast.success("Saldo disesuaikan");
+      setOpenAdjust(false); setAdjForm({ account: "cash", target: "", note: "" }); loadBalances();
+    } catch (e) { toast.error(apiErr(e)); }
+  };
+  const saveSetor = async () => {
+    if (!setorForm.amount || Number(setorForm.amount) <= 0) return toast.error("Nominal harus lebih dari 0");
+    try {
+      await api.post("/finance/setor-tunai", { amount: Number(setorForm.amount), note: setorForm.note });
+      toast.success("Setor tunai berhasil — Cash berkurang, Rekening bertambah");
+      setOpenSetor(false); setSetorForm({ amount: "", note: "" }); loadBalances();
+    } catch (e) { toast.error(apiErr(e)); }
+  };
 
   const saveCash = async () => {
     if (!cform_valid()) return;
@@ -66,6 +98,44 @@ export default function FinancePage() {
           <button data-testid="add-cashin-btn" onClick={() => setOpenCash(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Uang Masuk</button>
         </div>
       } />
+
+      <div className="mb-8" data-testid="balance-tracking-section">
+        <div className="flex items-center justify-between flex-wrap gap-3 mb-3">
+          <h2 className="font-head text-lg font-bold flex items-center gap-2"><Wallet size={20} weight="bold" className="text-primary" /> Saldo Cash & Rekening</h2>
+          {bal?.activated ? (
+            <div className="flex gap-2 flex-wrap">
+              <button data-testid="setor-tunai-btn" onClick={() => { setSetorForm({ amount: "", note: "" }); setOpenSetor(true); }} className="h-9 px-3 rounded-md border border-border font-semibold text-sm flex items-center gap-2 hover:bg-slate-50 transition-colors"><ArrowsLeftRight size={16} weight="bold" /> Setor Tunai</button>
+              <button data-testid="adjust-balance-btn" onClick={() => { setAdjForm({ account: "cash", target: String(bal.cash), note: "" }); setOpenAdjust(true); }} className="h-9 px-3 rounded-md border border-border font-semibold text-sm flex items-center gap-2 hover:bg-slate-50 transition-colors"><Sliders size={16} weight="bold" /> Penyesuaian</button>
+              <button data-testid="edit-init-balance-btn" onClick={() => { setInitForm({ cash: String(bal.cash_opening), bank: String(bal.bank_opening) }); setOpenInit(true); }} className="h-9 px-3 rounded-md border border-border font-semibold text-sm flex items-center gap-2 hover:bg-slate-50 transition-colors"><Gear size={16} weight="bold" /> Saldo Awal</button>
+            </div>
+          ) : (
+            <button data-testid="init-balance-btn" onClick={() => { setInitForm({ cash: "", bank: "" }); setOpenInit(true); }} className="h-9 px-4 rounded-md bg-primary text-white font-semibold text-sm flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={16} weight="bold" /> Aktifkan Pelacakan Saldo</button>
+          )}
+        </div>
+        {bal?.activated ? (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-gradient-to-br from-[hsl(352,72%,45%)] to-[hsl(352,72%,30%)] text-white rounded-lg p-6 sm:col-span-1" data-testid="total-balance-card">
+              <div className="flex items-center gap-2 text-white/70 text-xs uppercase tracking-[0.15em] font-semibold"><Bank size={16} weight="bold" /> Total Saldo</div>
+              <div className="font-head text-3xl sm:text-4xl font-extrabold mt-2 tracking-tight" data-testid="total-balance-value">{rp(bal.total)}</div>
+              <div className="text-white/70 text-sm mt-1">Cash + Rekening</div>
+            </div>
+            <div className="bg-white border border-border rounded-lg p-6" data-testid="cash-balance-card">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-[0.15em] font-semibold"><Money size={16} weight="bold" className="text-green-700" /> Saldo Cash</div>
+              <div className="font-head text-3xl font-extrabold mt-2 tracking-tight text-green-700" data-testid="cash-balance-value">{rp(bal.cash)}</div>
+              <div className="text-muted-foreground text-sm mt-1">Uang tunai fisik</div>
+            </div>
+            <div className="bg-white border border-border rounded-lg p-6" data-testid="bank-balance-card">
+              <div className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-[0.15em] font-semibold"><Bank size={16} weight="bold" className="text-blue-700" /> Saldo Rekening</div>
+              <div className="font-head text-3xl font-extrabold mt-2 tracking-tight text-blue-700" data-testid="bank-balance-value">{rp(bal.bank)}</div>
+              <div className="text-muted-foreground text-sm mt-1">Saldo bank / transfer / QRIS</div>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-white border border-dashed border-border rounded-lg p-6 text-center text-muted-foreground" data-testid="balance-inactive-notice">
+            Pelacakan saldo Cash & Rekening belum aktif. Klik <b>Aktifkan Pelacakan Saldo</b> untuk mengatur saldo awal. Setelah aktif, closing cabang (Cash→Cash, QRIS→Rekening), penjualan langsung, OPEX, dan pembayaran supplier otomatis tercatat.
+          </div>
+        )}
+      </div>
 
       <div className="bg-gradient-to-br from-[hsl(352,72%,45%)] to-[hsl(352,72%,30%)] text-white rounded-lg p-6 mb-6" data-testid="main-balance-card">
         <div className="flex items-center gap-2 text-white/70 text-xs uppercase tracking-[0.15em] font-semibold"><Bank size={16} weight="bold" /> Saldo Usaha Utama</div>
@@ -143,8 +213,49 @@ export default function FinancePage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={openReset} onOpenChange={setOpenReset}>
+      <Dialog open={openInit} onOpenChange={setOpenInit}>
         <DialogContent>
+          <DialogHeader><DialogTitle>{bal?.activated ? "Ubah Saldo Awal Cash & Rekening" : "Aktifkan Pelacakan Saldo"}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Masukkan saldo awal saat ini. Tracking dimulai dari titik ini — transaksi setelah aktif akan menambah/mengurangi saldo otomatis.</p>
+          <div className="space-y-3">
+            <div><label className="text-sm font-medium">Saldo Awal Cash (Rp)</label><MoneyInput data-testid="init-cash-input" value={initForm.cash} onChange={(v) => setInitForm({ ...initForm, cash: v })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Saldo Awal Rekening (Rp)</label><MoneyInput data-testid="init-bank-input" value={initForm.bank} onChange={(v) => setInitForm({ ...initForm, bank: v })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          </div>
+          <DialogFooter><button data-testid="save-init-btn" onClick={saveInit} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openAdjust} onOpenChange={setOpenAdjust}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Penyesuaian Saldo</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Koreksi saldo bila ada selisih dengan kondisi riil. Masukkan nilai saldo yang benar — sistem mencatat selisihnya sebagai penyesuaian.</p>
+          <div className="space-y-3">
+            <div><label className="text-sm font-medium">Akun</label>
+              <select data-testid="adjust-account" value={adjForm.account} onChange={(e) => setAdjForm({ ...adjForm, account: e.target.value, target: String(e.target.value === "cash" ? (bal?.cash ?? 0) : (bal?.bank ?? 0)) })} className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-white focus:ring-2 focus:ring-primary focus:outline-none">
+                <option value="cash">Cash (saat ini {rp(bal?.cash || 0)})</option>
+                <option value="bank">Rekening (saat ini {rp(bal?.bank || 0)})</option>
+              </select>
+            </div>
+            <div><label className="text-sm font-medium">Saldo Seharusnya (Rp)</label><MoneyInput data-testid="adjust-target" value={adjForm.target} onChange={(v) => setAdjForm({ ...adjForm, target: v })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Catatan (opsional)</label><input data-testid="adjust-note" value={adjForm.note} onChange={(e) => setAdjForm({ ...adjForm, note: e.target.value })} placeholder="cth: selisih hitung fisik" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          </div>
+          <DialogFooter><button data-testid="save-adjust-btn" onClick={saveAdjust} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan Penyesuaian</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openSetor} onOpenChange={setOpenSetor}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Setor Tunai (Cash → Rekening)</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Memindahkan uang tunai ke rekening bank. Saldo Cash berkurang, saldo Rekening bertambah dengan nominal yang sama.</p>
+          <div className="space-y-3">
+            <div><label className="text-sm font-medium">Nominal Setor (Rp)</label><MoneyInput data-testid="setor-amount-input" value={setorForm.amount} onChange={(v) => setSetorForm({ ...setorForm, amount: v })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Catatan (opsional)</label><input data-testid="setor-note-input" value={setorForm.note} onChange={(e) => setSetorForm({ ...setorForm, note: e.target.value })} placeholder="cth: setor ke BCA" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          </div>
+          <DialogFooter><button data-testid="save-setor-btn" onClick={saveSetor} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Setor</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={openReset} onOpenChange={setOpenReset}>        <DialogContent>
           <DialogHeader><DialogTitle className="text-red-700">Reset Semua Data?</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">Tindakan ini <b>tidak bisa dibatalkan</b>. Semua transaksi & stok akan dihapus. Ketik <b>RESET</b> untuk melanjutkan.</p>
           <input data-testid="reset-confirm-input" value={resetText} onChange={(e) => setResetText(e.target.value)} placeholder="RESET" className="w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-red-500 focus:outline-none" />

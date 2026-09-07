@@ -18,6 +18,7 @@ export default function DirectSalePage() {
   const [search, setSearch] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
   const [discount, setDiscount] = useState("");
+  const [payMethod, setPayMethod] = useState("cash");
   const [expanded, setExpanded] = useState({});
   const [saving, setSaving] = useState(false);
 
@@ -25,7 +26,7 @@ export default function DirectSalePage() {
   useEffect(() => { load(); }, [month]);
   useEffect(() => { api.get("/products").then((r) => setProducts(r.data)); }, []);
 
-  const openNew = () => { setQty({}); setNote(""); setDiscount(""); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
+  const openNew = () => { setQty({}); setNote(""); setDiscount(""); setPayMethod("cash"); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
   const subtotal = Object.entries(qty).reduce((a, [id, v]) => {
     const p = products.find((x) => x.id === id);
     return a + (Number(v) || 0) * (p?.price || 0);
@@ -37,8 +38,8 @@ export default function DirectSalePage() {
     if (items.length === 0) return toast.error("Isi minimal 1 barang dengan qty");
     setSaving(true);
     try {
-      await api.post("/direct-sales", { date, note, discount: Number(discount) || 0, items });
-      toast.success("Penjualan dicatat, stok gudang berkurang & saldo bertambah");
+      await api.post("/direct-sales", { date, note, discount: Number(discount) || 0, payment_method: payMethod, items });
+      toast.success(payMethod === "transfer" ? "Penjualan dicatat, masuk ke saldo Rekening" : "Penjualan dicatat, masuk ke saldo Cash");
       setOpen(false); load();
     } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
   };
@@ -99,6 +100,13 @@ export default function DirectSalePage() {
             <div><label className="text-sm font-medium">Tanggal</label><input data-testid="direct-sale-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Diskon (Rp)</label><input data-testid="direct-sale-discount" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Catatan (opsional)</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="cth: Jual ke reseller" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          </div>
+          <div>
+            <label className="text-sm font-medium">Metode Pembayaran</label>
+            <div className="mt-1 flex gap-2">
+              <button type="button" data-testid="ds-method-cash" onClick={() => setPayMethod("cash")} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${payMethod === "cash" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Cash</button>
+              <button type="button" data-testid="ds-method-transfer" onClick={() => setPayMethod("transfer")} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${payMethod === "transfer" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Transfer</button>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <input data-testid="direct-sale-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari produk..." className="flex-1 min-w-[140px] h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />

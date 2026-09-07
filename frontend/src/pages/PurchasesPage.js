@@ -5,7 +5,7 @@ import { Plus, Trash, ShoppingCart, HandCoins } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-const emptyForm = { date: new Date().toISOString().slice(0, 10), supplier: "", description: "", total_amount: "", payment_type: "full", dp_amount: "" };
+const emptyForm = { date: new Date().toISOString().slice(0, 10), supplier: "", description: "", total_amount: "", payment_type: "full", dp_amount: "", payment_method: "cash" };
 
 export default function PurchasesPage() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -14,6 +14,7 @@ export default function PurchasesPage() {
   const [form, setForm] = useState(emptyForm);
   const [payFor, setPayFor] = useState(null);
   const [payAmt, setPayAmt] = useState("");
+  const [payMethod, setPayMethod] = useState("cash");
 
   const load = () => api.get("/finance/purchases", { params: { month } }).then((r) => setItems(r.data));
   useEffect(() => { load(); }, [month]);
@@ -30,8 +31,9 @@ export default function PurchasesPage() {
         date: form.date, supplier: form.supplier, description: form.description,
         total_amount: Number(form.total_amount), payment_type: form.payment_type,
         dp_amount: form.payment_type === "dp" ? Number(form.dp_amount) : 0,
+        payment_method: form.payment_method,
       });
-      toast.success("Pembelian dicatat & saldo terpotong");
+      toast.success(form.payment_method === "transfer" ? "Pembelian dicatat, saldo Rekening terpotong" : "Pembelian dicatat, saldo Cash terpotong");
       setOpen(false); setForm(emptyForm); load();
     } catch (e) { toast.error(apiErr(e)); }
   };
@@ -40,9 +42,9 @@ export default function PurchasesPage() {
     const amt = Number(payAmt);
     if (!amt || amt <= 0) return toast.error("Nominal pembayaran harus lebih dari 0");
     try {
-      await api.post(`/finance/purchases/${payFor.id}/pay`, { amount: amt });
-      toast.success("Pembayaran dicatat & saldo terpotong");
-      setPayFor(null); setPayAmt(""); load();
+      await api.post(`/finance/purchases/${payFor.id}/pay`, { amount: amt, payment_method: payMethod });
+      toast.success(payMethod === "transfer" ? "Pembayaran dicatat, saldo Rekening terpotong" : "Pembayaran dicatat, saldo Cash terpotong");
+      setPayFor(null); setPayAmt(""); setPayMethod("cash"); load();
     } catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -116,6 +118,12 @@ export default function PurchasesPage() {
                 {form.total_amount && form.dp_amount && Number(form.dp_amount) < Number(form.total_amount) && <p className="text-xs text-amber-600 mt-1">Sisa pembayaran: {rp(Number(form.total_amount) - Number(form.dp_amount))}</p>}
               </div>
             )}
+            <div><label className="text-sm font-medium">Metode Pembayaran</label>
+              <div className="mt-1 flex gap-2">
+                <button type="button" data-testid="purchase-method-cash" onClick={() => setForm({ ...form, payment_method: "cash" })} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${form.payment_method === "cash" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Cash</button>
+                <button type="button" data-testid="purchase-method-transfer" onClick={() => setForm({ ...form, payment_method: "transfer" })} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${form.payment_method === "transfer" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Transfer</button>
+              </div>
+            </div>
           </div>
           <DialogFooter><button data-testid="save-purchase-btn" onClick={save} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
@@ -124,8 +132,14 @@ export default function PurchasesPage() {
       <Dialog open={!!payFor} onOpenChange={(o) => !o && setPayFor(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Bayar Sisa — {payFor?.supplier}</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Sisa pembayaran saat ini: <b className="text-amber-600">{rp(payFor?.remaining || 0)}</b>. Nominal ini akan memotong Saldo Usaha Utama.</p>
+          <p className="text-sm text-muted-foreground">Sisa pembayaran saat ini: <b className="text-amber-600">{rp(payFor?.remaining || 0)}</b>. Nominal ini akan memotong saldo sesuai metode pembayaran.</p>
           <div><label className="text-sm font-medium">Nominal Bayar (Rp)</label><MoneyInput data-testid="pay-amount-input" value={payAmt} onChange={(v) => setPayAmt(v)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          <div><label className="text-sm font-medium">Metode Pembayaran</label>
+            <div className="mt-1 flex gap-2">
+              <button type="button" data-testid="pay-method-cash" onClick={() => setPayMethod("cash")} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${payMethod === "cash" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Cash</button>
+              <button type="button" data-testid="pay-method-transfer" onClick={() => setPayMethod("transfer")} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${payMethod === "transfer" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Transfer</button>
+            </div>
+          </div>
           <DialogFooter><button data-testid="confirm-pay-btn" onClick={doPay} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Bayar</button></DialogFooter>
         </DialogContent>
       </Dialog>
