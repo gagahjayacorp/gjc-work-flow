@@ -26,7 +26,7 @@ export function StatCard({ label, value, icon: Icon, tone = "default", onClick, 
         <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-semibold">{label}</span>
         {Icon && <span className={`h-9 w-9 rounded-md flex items-center justify-center shrink-0 ${tones[tone]}`}><Icon size={18} weight="bold" /></span>}
       </div>
-      <div className="font-head text-xl sm:text-2xl lg:text-3xl font-extrabold mt-3 tracking-tight break-words leading-tight">{value}</div>
+      <div className="font-head text-base sm:text-2xl lg:text-3xl font-extrabold mt-3 tracking-tight leading-tight whitespace-nowrap">{value}</div>
     </div>
   );
 }
