@@ -273,6 +273,7 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Notif ulang tahun (Owner only)** di Dashboard: banner H-1 ("Besok ulang tahun: X (label)") & hari H ("Hari ini ulang tahun: X (label)"). Endpoint /api/reports/birthdays cocokkan month-day dari birth_date.
 - **Ubah Password mandiri** (semua role): tombol "Ubah Password" di sidebar footer → dialog (password lama + baru + konfirmasi). Endpoint POST /api/auth/change-password (verifikasi password lama via bcrypt). Owner tetap bisa set password staff langsung dari Manajemen User (field password di update_user, sudah ada).
 - Auth: bcrypt (sesuai playbook), tidak mengubah login/JWT/cookie/seed.
+- **Ucapan ulang tahun pribadi (update 41)**: pada hari H, user yang berulang tahun melihat banner ucapan di atas dashboard sendiri ("Halo X, Selamat Ulang Tahun! 🎂 ..."). Semua role, responsif. `public_user` & `/auth/me` kini menyertakan `birth_date`.
 - Terverifikasi curl: profil tersimpan, birthdays today, owner-set pw login OK, self change-password (wrong current ditolak, correct sukses, login pw baru OK) + screenshot UI. ⚠️ Perlu Republish/Deploy.
 
 ## Backlog / Next

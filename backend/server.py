@@ -228,7 +228,7 @@ def set_auth_cookies(response: Response, uid: str, email: str):
     response.set_cookie("refresh_token", rt, httponly=True, secure=True, samesite="lax", max_age=604800, path="/")
 
 def public_user(user: dict) -> dict:
-    return {"id": str(user["_id"]) if "_id" in user else user.get("id"), "email": user["email"], "name": user["name"], "role": user["role"], "branch_id": user.get("branch_id"), "branch_name": user.get("branch_name")}
+    return {"id": str(user["_id"]) if "_id" in user else user.get("id"), "email": user["email"], "name": user["name"], "role": user["role"], "branch_id": user.get("branch_id"), "branch_name": user.get("branch_name"), "birth_date": user.get("birth_date")}
 
 @api.post("/auth/login")
 async def login(body: LoginBody, response: Response):

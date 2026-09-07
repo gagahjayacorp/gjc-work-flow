@@ -29,6 +29,19 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader title={`Halo, ${user?.name?.split(" ").slice(-1)[0] || ""}`} subtitle={role === "branch_staff" ? `Ringkasan aktivitas ${user?.branch_name}.` : "Ringkasan pergerakan barang & profit seluruh cabang."} />
+      {(() => {
+        const bd = user?.birth_date;
+        if (!bd) return null;
+        const t = new Date();
+        const isBday = Number(bd.slice(5, 7)) === t.getMonth() + 1 && Number(bd.slice(8, 10)) === t.getDate();
+        if (!isBday) return null;
+        return (
+          <div data-testid="my-birthday-greeting" className="mb-6 rounded-lg bg-gradient-to-r from-[hsl(352,72%,45%)] to-[hsl(352,72%,32%)] text-white px-4 sm:px-6 py-4 flex items-start gap-3">
+            <Cake size={26} weight="fill" className="shrink-0 mt-0.5" />
+            <p className="text-sm sm:text-base font-semibold leading-relaxed">Halo {user?.name}, Selamat Ulang Tahun! 🎂 Sehat selalu, lancar rezekinya, dan terus tumbuh bersama keluarga besar Gagah Jaya. ❤️</p>
+          </div>
+        );
+      })()}
       {isOwner && (bdays.today.length > 0 || bdays.tomorrow.length > 0) && (
         <div className="mb-6 space-y-2" data-testid="birthday-notif">
           {bdays.today.map((b, i) => (
