@@ -282,6 +282,11 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Terverifikasi screenshot mobile (390px) + klik Omzet→/profit.
 - Terverifikasi curl: profil tersimpan, birthdays today, owner-set pw login OK, self change-password (wrong current ditolak, correct sukses, login pw baru OK) + screenshot UI. ⚠️ Perlu Republish/Deploy.
 
+## Implemented (2026-06 — update 43: Revert tabel profit mobile + font responsif kartu uang)
+- **Laporan Profit mobile**: dikembalikan ke tabel horizontal-scroll (bukan card 2 kolom). Wrapper `overflow-x-auto`, tabel `min-w-[720px]`, scroll mulus ke kanan. Desktop tak berubah.
+- **Kartu ringkasan atas Laporan Profit** (Total Omzet/Selisih/Gross Profit) & **Saldo Usaha Utama arus kas** (Masuk/Keluar Hari Ini & Bulan Ini): font `text-xl sm:text-2xl` + `break-words leading-tight` → angka besar tidak terpotong di mobile; desktop tetap.
+- Terverifikasi screenshot mobile (390px): tabel scroll (kolom kanan tampil), kartu uang utuh.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
