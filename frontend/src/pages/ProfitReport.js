@@ -6,25 +6,36 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { OperationalRows } from "@/components/OperationalRows";
 
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const parseD = (s) => new Date(s + "T00:00:00");
+const DAY = 86400000;
+
 export default function ProfitReport() {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [start, setStart] = useState(todayStr());
+  const [end, setEnd] = useState(todayStr());
   const [rows, setRows] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [directSales, setDirectSales] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [opex, setOpex] = useState([]);
   const [editDoc, setEditDoc] = useState(null);
   const [editVals, setEditVals] = useState({});
   const [money, setMoney] = useState({ cash: 0, qris: 0, discount: 0, operational: 0 });
   const [opItems, setOpItems] = useState([{ amount: "", note: "" }]);
   const [saving, setSaving] = useState(false);
-  const [opexTotal, setOpexTotal] = useState(0);
 
-  const loadClosings = () => api.get("/closings", { params: { date } }).then((r) => setRows(r.data));
-  useEffect(() => { api.get("/branches").then((r) => setBranches(r.data)); }, []);
-  useEffect(() => { loadClosings(); }, [date]);
+  const range = { params: { start, end } };
+  const loadClosings = () => api.get("/closings", range).then((r) => setRows(r.data));
   useEffect(() => {
-    api.get("/opex", { params: { month: date.slice(0, 7) } })
-      .then((r) => setOpexTotal(r.data.filter((o) => o.date === date).reduce((a, b) => a + (b.amount || 0), 0)))
-      .catch(() => setOpexTotal(0));
-  }, [date]);
+    api.get("/branches").then((r) => setBranches(r.data));
+    api.get("/products").then((r) => setProducts(r.data));
+  }, []);
+  useEffect(() => {
+    if (!start || !end || end < start) return;
+    loadClosings();
+    api.get("/direct-sales", range).then((r) => setDirectSales(r.data)).catch(() => setDirectSales([]));
+    api.get("/opex", range).then((r) => setOpex(r.data)).catch(() => setOpex([]));
+  }, [start, end]);
 
   const openEdit = (c) => {
     setEditDoc(c);
@@ -51,7 +62,34 @@ export default function ProfitReport() {
     byBranch[c.branch_id] = b;
   });
   const list = branches.map((br) => byBranch[br.id] || { name: br.name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false });
-  const tot = list.reduce((a, b) => ({ omzet: a.omzet + b.omzet, cash: a.cash + b.cash, qris: a.qris + b.qris, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
+
+  // Penjualan Langsung Gudang — baris sejajar cabang
+  const costMap = {}; products.forEach((p) => (costMap[p.id] = p.cost_price || 0));
+  const dsAgg = directSales.reduce((a, s) => {
+    let sold = 0, hpp = 0;
+    (s.items || []).forEach((it) => { sold += (it.qty || 0); hpp += (it.qty || 0) * (costMap[it.product_id] || 0); });
+    a.sold += sold; a.hpp += hpp;
+    a.omzet += (s.subtotal || 0);
+    a.discount += (s.discount || 0);
+    a.cash += (s.total || 0);
+    return a;
+  }, { sold: 0, hpp: 0, omzet: 0, discount: 0, cash: 0 });
+  const dsRow = { name: "Penjualan Langsung Gudang", sold: dsAgg.sold, omzet: dsAgg.omzet, cash: dsAgg.cash, qris: 0, discount: dsAgg.discount, operational: 0, profit: dsAgg.omzet - dsAgg.hpp - dsAgg.discount, selisih: 0, closed: directSales.length > 0, isDirect: true };
+
+  const allRows = [...list, dsRow];
+  const tot = allRows.reduce((a, b) => ({ omzet: a.omzet + b.omzet, cash: a.cash + b.cash, qris: a.qris + b.qris, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
+
+  // OPEX proporsional: overlap hari antara periode item & range filter
+  const opexTotal = Math.round(opex.reduce((sum, o) => {
+    if (!o.start_date || !o.end_date) return sum;
+    const os = parseD(o.start_date), oe = parseD(o.end_date), rs = parseD(start), re = parseD(end);
+    const ovStart = os > rs ? os : rs;
+    const ovEnd = oe < re ? oe : re;
+    const overlapDays = Math.floor((ovEnd - ovStart) / DAY) + 1;
+    if (overlapDays <= 0) return sum;
+    const totalDays = Math.floor((oe - os) / DAY) + 1;
+    return sum + (o.amount || 0) * overlapDays / totalDays;
+  }, 0));
 
   const editPreview = editDoc ? (() => {
     let sold = 0, omzet = 0;
@@ -64,8 +102,12 @@ export default function ProfitReport() {
 
   return (
     <div>
-      <PageHeader title="Laporan Profit" subtitle="Rekap omzet & profit per cabang." action={
-        <input data-testid="profit-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+      <PageHeader title="Laporan Profit" subtitle="Rekap omzet & profit per cabang + penjualan langsung gudang." action={
+        <div className="flex items-center gap-2 flex-wrap">
+          <input data-testid="profit-start" type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+          <span className="text-muted-foreground text-sm">s/d</span>
+          <input data-testid="profit-end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+        </div>
       } />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -81,9 +123,9 @@ export default function ProfitReport() {
             <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Cash</th><th className="text-right px-4 py-3">QRIS</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Gross Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
           </thead>
           <tbody>
-            {list.map((b, i) => (
-              <tr key={i} className="border-t border-border hover:bg-slate-50 transition-colors" data-testid={`profit-row-${i}`}>
-                <td className="px-4 py-3 font-medium">{b.name}</td>
+            {allRows.map((b, i) => (
+              <tr key={i} className={`border-t border-border hover:bg-slate-50 transition-colors ${b.isDirect ? "bg-green-50/40" : ""}`} data-testid={b.isDirect ? "profit-row-direct" : `profit-row-${i}`}>
+                <td className="px-4 py-3 font-medium">{b.name}{b.isDirect && <span className="ml-2 text-[10px] uppercase tracking-wider bg-green-100 text-green-700 rounded px-1.5 py-0.5 font-semibold">Gudang</span>}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{b.sold}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{rp(b.omzet)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.cash)}</td>
@@ -92,7 +134,7 @@ export default function ProfitReport() {
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.operational)}</td>
                 <td className="px-4 py-3 text-right tabular-nums font-bold text-green-700">{rp(b.profit)}</td>
                 <td className={`px-4 py-3 text-right tabular-nums font-semibold ${b.selisih === 0 ? "text-muted-foreground" : "text-amber-600"}`}>{rp(b.selisih)}</td>
-                <td className="px-4 py-3 text-center">{b.closed ? <span className="text-green-700 text-xs font-semibold">Closing ✓</span> : <span className="text-muted-foreground text-xs">Belum closing</span>}</td>
+                <td className="px-4 py-3 text-center">{b.closed ? <span className="text-green-700 text-xs font-semibold">{b.isDirect ? "Ada transaksi ✓" : "Closing ✓"}</span> : <span className="text-muted-foreground text-xs">{b.isDirect ? "Belum ada" : "Belum closing"}</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -101,11 +143,11 @@ export default function ProfitReport() {
 
       <div className="mt-4 bg-white border border-border rounded-md overflow-hidden max-w-md" data-testid="profit-net-summary">
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-          <span className="text-sm text-muted-foreground">Total Gross Profit (semua cabang)</span>
+          <span className="text-sm text-muted-foreground">Total Gross Profit (semua cabang + gudang)</span>
           <span className="tabular-nums font-bold text-green-700" data-testid="summary-gross-profit">{rp(tot.profit)}</span>
         </div>
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">
-          <span className="text-sm text-muted-foreground">Total OPEX Eksternal</span>
+          <span className="text-sm text-muted-foreground">Total OPEX Eksternal <span className="text-xs">(proporsional periode)</span></span>
           <span className="tabular-nums font-semibold text-red-600" data-testid="summary-opex">− {rp(opexTotal)}</span>
         </div>
         <div className="flex items-center justify-between px-5 py-3 bg-primary text-white">
@@ -153,11 +195,11 @@ export default function ProfitReport() {
 
       <h2 className="font-head text-lg font-bold mt-8 mb-3">Detail &amp; Koreksi Closing</h2>
       <div className="space-y-3">
-        {rows.length === 0 && <div className="text-center text-muted-foreground py-10 bg-white border border-border rounded-md">Belum ada closing pada tanggal ini.</div>}
+        {rows.length === 0 && <div className="text-center text-muted-foreground py-10 bg-white border border-border rounded-md">Belum ada closing pada rentang tanggal ini.</div>}
         {rows.map((c) => (
           <div key={c.id} className="bg-white border border-border rounded-md p-4 flex items-center justify-between flex-wrap gap-3" data-testid={`closing-detail-${c.id}`}>
             <div>
-              <div className="font-semibold">{c.branch_name} <span className="text-xs text-muted-foreground font-normal">• {c.items.length} SKU • oleh {c.created_by}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</span></div>
+              <div className="font-semibold">{c.branch_name} <span className="text-xs text-muted-foreground font-normal">• {c.date} • {c.items.length} SKU • oleh {c.created_by}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</span></div>
               <div className="text-xs text-muted-foreground mt-1">Terjual {c.total_sold} • Omzet {rp(c.total_omzet)} • Gross Profit {rp(c.profit)} • Selisih <b className={(c.selisih || 0) === 0 ? "" : "text-amber-600"}>{rp(c.selisih)}</b></div>
             </div>
             <button data-testid={`edit-closing-${c.id}`} onClick={() => openEdit(c)} className="h-9 px-4 rounded-md border border-border text-primary font-semibold flex items-center gap-2 hover:bg-blue-50 transition-colors"><PencilSimple size={16} weight="bold" /> Koreksi Sisa Stok</button>

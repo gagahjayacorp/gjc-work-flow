@@ -5,11 +5,18 @@ import { Plus, Trash, Wallet } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
+const endOfMonth = (d) => {
+  const dt = new Date(d + "T00:00:00");
+  const last = new Date(dt.getFullYear(), dt.getMonth() + 1, 0);
+  return last.toISOString().slice(0, 10);
+};
+
 export default function OpexPage() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), description: "", amount: "" });
+  const today = new Date().toISOString().slice(0, 10);
+  const [form, setForm] = useState({ start_date: today, end_date: endOfMonth(today), description: "", amount: "" });
 
   const load = () => api.get("/opex", { params: { month } }).then((r) => setItems(r.data));
   useEffect(() => { load(); }, [month]);
@@ -17,10 +24,14 @@ export default function OpexPage() {
   const save = async () => {
     if (!form.description.trim()) return toast.error("Keterangan wajib diisi");
     if (!form.amount || Number(form.amount) <= 0) return toast.error("Nominal harus lebih dari 0");
+    if (!form.start_date || !form.end_date) return toast.error("Periode wajib diisi");
+    if (form.end_date < form.start_date) return toast.error("Tanggal selesai tidak boleh sebelum tanggal mulai");
     try {
-      await api.post("/opex", { date: form.date, description: form.description, amount: Number(form.amount) });
+      await api.post("/opex", { start_date: form.start_date, end_date: form.end_date, description: form.description, amount: Number(form.amount) });
       toast.success("Biaya operasional ditambahkan");
-      setOpen(false); setForm({ date: new Date().toISOString().slice(0, 10), description: "", amount: "" }); load();
+      setOpen(false);
+      const t = new Date().toISOString().slice(0, 10);
+      setForm({ start_date: t, end_date: endOfMonth(t), description: "", amount: "" }); load();
     } catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -32,7 +43,7 @@ export default function OpexPage() {
 
   return (
     <div>
-      <PageHeader title="Biaya Operasional (OPEX)" subtitle="Input gaji karyawan & biaya operasional bulanan. Otomatis mengurangi Net Profit di dashboard Owner."
+      <PageHeader title="Biaya Operasional (OPEX)" subtitle="Input gaji karyawan & biaya operasional dengan periode (mulai s/d selesai). Di Laporan Profit dialokasikan proporsional sesuai hari overlap."
         action={<button data-testid="add-opex-btn" onClick={() => setOpen(true)} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Tambah OPEX</button>} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -46,12 +57,12 @@ export default function OpexPage() {
       <div className="bg-white border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="text-left px-4 py-3">Tanggal</th><th className="text-left px-4 py-3">Keterangan</th><th className="text-right px-4 py-3">Nominal</th><th className="px-4 py-3"></th></tr>
+            <tr><th className="text-left px-4 py-3">Periode</th><th className="text-left px-4 py-3">Keterangan</th><th className="text-right px-4 py-3">Nominal</th><th className="px-4 py-3"></th></tr>
           </thead>
           <tbody>
             {items.map((o) => (
               <tr key={o.id} className="border-t border-border hover:bg-slate-50 transition-colors" data-testid={`opex-row-${o.id}`}>
-                <td className="px-4 py-3 tabular-nums">{o.date}</td>
+                <td className="px-4 py-3 tabular-nums whitespace-nowrap">{o.start_date} <span className="text-muted-foreground">s/d</span> {o.end_date}</td>
                 <td className="px-4 py-3 font-medium">{o.description}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{rp(o.amount)}</td>
                 <td className="px-4 py-3 text-right"><button data-testid={`del-opex-${o.id}`} onClick={() => del(o.id)} className="text-red-600 hover:bg-red-50 rounded p-1.5 inline-flex"><Trash size={16} /></button></td>
@@ -66,7 +77,10 @@ export default function OpexPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Tambah Biaya Operasional</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div><label className="text-sm font-medium">Tanggal</label><input data-testid="opex-date-input" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="text-sm font-medium">Tanggal Mulai</label><input data-testid="opex-start-input" type="date" value={form.start_date} onChange={(e) => setForm({ ...form, start_date: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+              <div><label className="text-sm font-medium">Tanggal Selesai</label><input data-testid="opex-end-input" type="date" value={form.end_date} onChange={(e) => setForm({ ...form, end_date: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            </div>
             <div><label className="text-sm font-medium">Keterangan</label><input data-testid="opex-desc-input" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="cth: Gaji karyawan, Listrik, Sewa" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Nominal (Rp)</label><MoneyInput data-testid="opex-amount-input" value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>

@@ -5,6 +5,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import uuid
+import calendar
 import logging
 import bcrypt
 import jwt
@@ -45,6 +46,11 @@ def now_iso() -> str:
 
 def today_str() -> str:
     return date.today().isoformat()
+
+def end_of_month(d: str) -> str:
+    y, m = int(d[:4]), int(d[5:7])
+    last = calendar.monthrange(y, m)[1]
+    return f"{y:04d}-{m:02d}-{last:02d}"
 
 SLOP_PER = 10  # 1 slop supplier = 10 bks
 
@@ -1068,10 +1074,12 @@ async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_curr
     return doc
 
 @api.get("/direct-sales")
-async def list_direct_sales(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+async def list_direct_sales(month: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None, user: dict = Depends(get_current_user)):
     require_owner(user)
     q = {}
-    if month:
+    if start and end:
+        q["date"] = {"$gte": start, "$lte": end}
+    elif month:
         q["date"] = {"$regex": f"^{month}"}
     return await db.direct_sales.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
 
@@ -1153,7 +1161,7 @@ async def import_products(file: UploadFile = File(...), user: dict = Depends(get
     return {"created": created, "updated": updated, "skipped": skipped, "total_rows": int(len(df))}
 
 @api.get("/closings")
-async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = None, user: dict = Depends(get_current_user)):
+async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None, user: dict = Depends(get_current_user)):
     if user["role"] == "warehouse_admin":
         raise HTTPException(status_code=403, detail="Admin gudang tidak punya akses data keuangan / closing cabang")
     q = {}
@@ -1161,7 +1169,9 @@ async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = N
         q["branch_id"] = user["branch_id"]
     elif branch_id:
         q["branch_id"] = branch_id
-    if date:
+    if start and end:
+        q["date"] = {"$gte": start, "$lte": end}
+    elif date:
         q["date"] = date
     docs = dedup_closings(await db.closings.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000))
     if user["role"] == "branch_staff":
@@ -1261,24 +1271,34 @@ async def dashboard(user: dict = Depends(get_current_user)):
 # ---------------- OPEX & Reports ----------------
 class OpexBody(BaseModel):
     date: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
     description: str
     amount: float
 
 @api.post("/opex")
 async def create_opex(body: OpexBody, user: dict = Depends(get_current_user)):
     require_owner(user)
-    doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "description": body.description, "amount": body.amount, "created_by": user["name"], "created_at": now_iso()}
+    sd = body.start_date or body.date or today_str()
+    ed = body.end_date or end_of_month(sd)
+    if ed < sd:
+        raise HTTPException(status_code=400, detail="Tanggal selesai tidak boleh sebelum tanggal mulai")
+    doc = {"id": str(uuid.uuid4()), "date": sd, "start_date": sd, "end_date": ed, "description": body.description, "amount": body.amount, "created_by": user["name"], "created_at": now_iso()}
     await db.opex.insert_one(doc)
     doc.pop("_id", None)
     return doc
 
 @api.get("/opex")
-async def list_opex(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+async def list_opex(month: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None, user: dict = Depends(get_current_user)):
     require_owner(user)
     q = {}
-    if month:
-        q["date"] = {"$regex": f"^{month}"}
-    return await db.opex.find(q, {"_id": 0}).sort("date", -1).to_list(2000)
+    if start and end:
+        q = {"start_date": {"$lte": end}, "end_date": {"$gte": start}}
+    elif month:
+        ms = f"{month}-01"
+        me = end_of_month(ms)
+        q = {"start_date": {"$lte": me}, "end_date": {"$gte": ms}}
+    return await db.opex.find(q, {"_id": 0}).sort("start_date", -1).to_list(2000)
 
 @api.delete("/opex/{oid}")
 async def delete_opex(oid: str, user: dict = Depends(get_current_user)):
@@ -1617,6 +1637,11 @@ async def seed():
     await ensure_user("gudang@gagahjaya.com", "gudang123", "Admin Gudang", "warehouse_admin")
     for i in range(1, 6):
         await ensure_user(f"cabang{i}@gagahjaya.com", "cabang123", f"Staff Cabang {i}", "branch_staff", f"branch-{i}", f"Cabang {i}")
+
+    # migrate legacy OPEX to period allocation: start_date = tanggal input, end_date = akhir bulan
+    async for o in db.opex.find({"start_date": {"$exists": False}}):
+        sd = o.get("date") or today_str()
+        await db.opex.update_one({"_id": o["_id"]}, {"$set": {"start_date": sd, "end_date": end_of_month(sd)}})
 
 @app.on_event("startup")
 async def on_startup():

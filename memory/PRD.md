@@ -235,6 +235,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Task gabung PO+Pembelian Supplier DIBATALKAN atas permintaan user.
 - Terverifikasi via screenshot (mobile opname & profit summary). ⚠️ Perlu Republish/Deploy agar aktif di live.
 
+## Implemented (2026-06 — update 36: Laporan Profit range tanggal + baris Penjualan Langsung Gudang + OPEX period allocation)
+- **#1 Range tanggal**: Filter Laporan Profit diganti dari 1 tanggal → range (dari s/d). Semua data (closing cabang, penjualan langsung, OPEX) mengikuti range. Backend `/closings`, `/direct-sales`, `/opex` menerima param `start`&`end`.
+- **#2 Baris Penjualan Langsung Gudang**: Ditambah di tabel cabang (badge GUDANG), kolom sama (Terjual/Omzet/Cash/QRIS/Diskon/Operasional/Gross Profit/Selisih/Status). Gross Profit = Omzet − HPP − Diskon (HPP dihitung frontend dari cost_price produk). Sudah masuk Total Gross Profit & Net Profit Bisnis.
+- **#3 OPEX period allocation**: Model OPEX kini punya `start_date`+`end_date`. Alokasi proporsional per hari overlap dengan range Laporan Profit. Migrasi legacy OPEX otomatis di startup: start_date=tanggal input, end_date=akhir bulan. OpexPage form pakai Tanggal Mulai & Selesai, tabel tampilkan periode.
+- TIDAK mengubah kalkulasi stok/omzet/gross profit/closing cabang (sesuai instruksi).
+- Terverifikasi: curl (default end_of_month, range overlap, migrasi) + screenshot (range 07-01..07-05 → OPEX proporsional Rp1.000.000 = 3.1jt×5/31 + 1jt×5/10 ✓). Data uji dibersihkan. ⚠️ Perlu Republish/Deploy agar aktif di live.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
