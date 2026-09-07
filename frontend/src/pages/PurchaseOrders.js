@@ -46,6 +46,7 @@ export default function PurchaseOrders() {
   const isOwner = user?.role === "owner";
   const [list, setList] = useState([]);
   const [products, setProducts] = useState([]);
+  const [wh, setWh] = useState({});
   const [history, setHistory] = useState({ inbounds: [], purchases: [] });
   const [showHistory, setShowHistory] = useState(false);
 
@@ -67,6 +68,7 @@ export default function PurchaseOrders() {
     load();
     if (isOwner) {
       api.get("/products").then((r) => setProducts(r.data));
+      api.get("/warehouse/availability").then((r) => setWh(r.data)).catch(() => setWh({}));
       Promise.all([api.get("/inbounds").catch(() => ({ data: [] })), api.get("/finance/purchases").catch(() => ({ data: [] }))])
         .then(([a, b]) => setHistory({ inbounds: a.data, purchases: b.data }));
     }
@@ -93,7 +95,7 @@ export default function PurchaseOrders() {
       setPoForm(null); load();
     } catch (e) { toast.error(apiErr(e)); }
   };
-  const poEstTotal = poForm ? Object.entries(poForm.rows).reduce((s, [pid, v]) => s + (Number(v.ordered) || 0) * SLOP_PER * (v.cost === "" ? costOf(pid) : Number(v.cost) || 0), 0) : 0;
+  const poEstTotal = poForm ? Object.entries(poForm.rows).reduce((s, [pid, v]) => s + (Number(v.ordered) || 0) * SLOP_PER * (v.cost == null || v.cost === "" ? costOf(pid) : Number(v.cost) || 0), 0) : 0;
 
   // ---- Staff receive ----
   const openReceive = (po) => {
@@ -254,7 +256,7 @@ export default function PurchaseOrders() {
                     const sub = (Number(row.ordered) || 0) * SLOP_PER * (row.cost === "" || row.cost == null ? (p.cost_price || 0) : Number(row.cost) || 0);
                     return (
                       <tr key={p.id} className={`border-t border-border ${Number(row.ordered) > 0 ? "bg-amber-50" : ""}`}>
-                        <td className="px-3 py-1.5">{p.name}</td>
+                        <td className="px-3 py-1.5"><div className="font-medium leading-tight">{p.name}</div><div className="text-xs text-muted-foreground">Stok Gudang: {wh[p.id] ?? 0} bks</div></td>
                         <td className="px-3 py-1.5 text-right"><input data-testid={`po-ord-${p.id}`} type="number" min="0" step="0.5" value={row.ordered || ""} onChange={(e) => setPoForm({ ...poForm, rows: { ...poForm.rows, [p.id]: { ...row, ordered: e.target.value } } })} className="w-20 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
                         <td className="px-3 py-1.5 text-right"><input data-testid={`po-cost-${p.id}`} type="number" min="0" value={row.cost ?? String(p.cost_price || 0)} onChange={(e) => setPoForm({ ...poForm, rows: { ...poForm.rows, [p.id]: { ...row, cost: e.target.value } } })} className="w-24 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{Number(row.ordered) > 0 ? rp(sub) : "-"}</td>
