@@ -1649,6 +1649,244 @@ async def delete_purchase(pid: str, user: dict = Depends(get_current_user)):
     await clear_balance_moves(pid)
     return {"ok": True}
 
+# ---------------- Purchase Orders (PO & Barang Masuk) ----------------
+class POItemBody(BaseModel):
+    product_id: str
+    ordered_qty: float = 0
+    cost_price: Optional[float] = None
+
+class POCreateBody(BaseModel):
+    supplier: str
+    date: Optional[str] = None
+    note: Optional[str] = ""
+    items: List[POItemBody]
+
+class POReceiveItem(BaseModel):
+    product_id: str
+    received_qty: float = 0
+
+class POReceiveBody(BaseModel):
+    items: List[POReceiveItem]
+
+class POConfirmItem(BaseModel):
+    product_id: str
+    received_qty: float = 0
+    cost_price: float = 0
+
+class POConfirmBody(BaseModel):
+    items: List[POConfirmItem]
+
+class POCorrectItem(BaseModel):
+    product_id: str
+    received_qty: float = 0
+    cost_price: float = 0
+
+class POCorrectBody(BaseModel):
+    items: List[POCorrectItem]
+
+class POPayBody(BaseModel):
+    amount: float
+    payment_method: Optional[str] = "cash"
+    date: Optional[str] = None
+
+def _po_value(items):
+    tot = 0.0
+    for it in items:
+        q = it.get("received_qty", 0) or 0
+        if q <= 0:
+            q = it.get("ordered_qty", 0) or 0
+        tot += q * SLOP_PER * (it.get("cost_price", 0) or 0)
+    return tot
+
+def _po_recompute(po):
+    po["total_value"] = _po_value(po["items"])
+    paid = po.get("paid_amount", 0) or 0
+    po["remaining"] = max(0.0, po["total_value"] - paid)
+    po["payment_status"] = "unpaid" if paid <= 0.001 else ("paid" if po["remaining"] <= 0.001 else "dp")
+    return po
+
+def _strip_po_for_staff(po):
+    return {"id": po["id"], "supplier": po.get("supplier", ""), "date": po.get("date"),
+            "note": po.get("note", ""), "status": po.get("status"), "created_at": po.get("created_at"),
+            "items": [{"product_id": it["product_id"], "name": it.get("name", "?"),
+                       "ordered_qty": it.get("ordered_qty", 0), "received_qty": it.get("received_qty", 0),
+                       "pending_qty": it.get("pending_qty", 0)} for it in po["items"]]}
+
+@api.get("/purchase-orders")
+async def list_purchase_orders(user: dict = Depends(get_current_user)):
+    prods = await product_map()
+    rows = await db.purchase_orders.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    for po in rows:
+        for it in po["items"]:
+            it["name"] = prods.get(it["product_id"], {}).get("name", it.get("name", "?"))
+        _po_recompute(po)
+    if user["role"] == "warehouse_admin":
+        return [_strip_po_for_staff(po) for po in rows if po["status"] == "open"]
+    return rows
+
+@api.post("/purchase-orders")
+async def create_purchase_order(body: POCreateBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if not body.supplier.strip():
+        raise HTTPException(status_code=400, detail="Nama supplier wajib diisi")
+    prods = await product_map()
+    items = []
+    for i in body.items:
+        if i.ordered_qty <= 0:
+            continue
+        cost = i.cost_price if i.cost_price is not None else prods.get(i.product_id, {}).get("cost_price", 0)
+        items.append({"product_id": i.product_id, "name": prods.get(i.product_id, {}).get("name", "?"),
+                      "ordered_qty": i.ordered_qty, "received_qty": 0, "pending_qty": 0,
+                      "cost_price": cost, "confirmed": False})
+    if not items:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 item PO")
+    po = {"id": str(uuid.uuid4()), "supplier": body.supplier.strip(), "date": body.date or today_str(),
+          "note": body.note or "", "items": items, "status": "open", "paid_amount": 0.0, "payments": [],
+          "created_by": user["name"], "created_at": now_iso()}
+    _po_recompute(po)
+    await db.purchase_orders.insert_one(po)
+    po.pop("_id", None)
+    return po
+
+@api.put("/purchase-orders/{pid}")
+async def edit_purchase_order(pid: str, body: POCreateBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    if po["status"] in ("received", "closed"):
+        raise HTTPException(status_code=400, detail="PO sudah dikonfirmasi/ditutup — gunakan Koreksi")
+    prods = await product_map()
+    old = {it["product_id"]: it for it in po["items"]}
+    items = []
+    for i in body.items:
+        if i.ordered_qty <= 0:
+            continue
+        ex = old.get(i.product_id, {})
+        cost = i.cost_price if i.cost_price is not None else ex.get("cost_price", prods.get(i.product_id, {}).get("cost_price", 0))
+        items.append({"product_id": i.product_id, "name": prods.get(i.product_id, {}).get("name", "?"),
+                      "ordered_qty": i.ordered_qty, "received_qty": ex.get("received_qty", 0),
+                      "pending_qty": ex.get("pending_qty", 0), "cost_price": cost, "confirmed": ex.get("confirmed", False)})
+    if not items:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 item PO")
+    upd = {"items": items, "supplier": body.supplier.strip(), "note": body.note or "", "date": body.date or po["date"]}
+    po.update(upd); _po_recompute(po)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {**upd, "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"]}})
+    return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
+
+@api.post("/purchase-orders/{pid}/receive")
+async def receive_purchase_order(pid: str, body: POReceiveBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    if po["status"] != "open":
+        raise HTTPException(status_code=400, detail="PO tidak dalam status Open")
+    pend = {i.product_id: i.received_qty for i in body.items}
+    any_pos = False
+    for it in po["items"]:
+        q = pend.get(it["product_id"], 0) or 0
+        it["pending_qty"] = q
+        if q > 0:
+            any_pos = True
+    if not any_pos:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 qty barang datang")
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"items": po["items"], "status": "awaiting_confirm", "received_by": user["name"], "received_at": now_iso()}})
+    return {"ok": True}
+
+async def _apply_confirm(po, ci_list, prods, absolute=False):
+    by_id = {it["product_id"]: it for it in po["items"]}
+    for ci in ci_list:
+        it = by_id.get(ci.product_id)
+        if not it:
+            it = {"product_id": ci.product_id, "name": prods.get(ci.product_id, {}).get("name", "?"),
+                  "ordered_qty": 0, "received_qty": 0, "pending_qty": 0, "cost_price": ci.cost_price, "confirmed": False}
+            po["items"].append(it); by_id[ci.product_id] = it
+        if absolute:
+            delta = round((ci.received_qty - (it.get("received_qty", 0) or 0)) * SLOP_PER)
+            if delta != 0:
+                await adjust_warehouse(ci.product_id, delta)
+            it["received_qty"] = ci.received_qty
+        else:
+            if ci.received_qty and ci.received_qty > 0:
+                await adjust_warehouse(ci.product_id, round(ci.received_qty * SLOP_PER))
+                it["received_qty"] = (it.get("received_qty", 0) or 0) + ci.received_qty
+        it["cost_price"] = ci.cost_price
+        it["pending_qty"] = 0
+        it["confirmed"] = True
+        if ci.cost_price and ci.cost_price > 0:
+            await db.products.update_one({"id": ci.product_id}, {"$set": {"cost_price": ci.cost_price}})
+
+@api.post("/purchase-orders/{pid}/confirm")
+async def confirm_purchase_order(pid: str, body: POConfirmBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    if po["status"] not in ("open", "awaiting_confirm"):
+        raise HTTPException(status_code=400, detail="PO tidak bisa dikonfirmasi pada status ini")
+    prods = await product_map()
+    await _apply_confirm(po, body.items, prods, absolute=False)
+    fully = all((it.get("received_qty", 0) or 0) >= (it.get("ordered_qty", 0) or 0) for it in po["items"])
+    po["status"] = "received" if fully else "open"
+    _po_recompute(po)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"items": po["items"], "status": po["status"], "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"], "confirmed_by": user["name"], "confirmed_at": now_iso()}})
+    return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
+
+@api.post("/purchase-orders/{pid}/correct")
+async def correct_purchase_order(pid: str, body: POCorrectBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    prods = await product_map()
+    await _apply_confirm(po, body.items, prods, absolute=True)
+    fully = all((it.get("received_qty", 0) or 0) >= (it.get("ordered_qty", 0) or 0) for it in po["items"])
+    if po["status"] in ("open", "received"):
+        po["status"] = "received" if fully else "open"
+    _po_recompute(po)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"items": po["items"], "status": po["status"], "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"], "corrected_by": user["name"], "corrected_at": now_iso()}})
+    return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
+
+@api.post("/purchase-orders/{pid}/pay")
+async def pay_purchase_order(pid: str, body: POPayBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    d = body.date or today_str()
+    payments = po.get("payments", [])
+    payments.append({"date": d, "amount": body.amount, "method": body.payment_method or "cash"})
+    paid = (po.get("paid_amount", 0) or 0) + body.amount
+    po["payments"] = payments; po["paid_amount"] = paid
+    _po_recompute(po)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"payments": payments, "paid_amount": paid, "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"]}})
+    acct = "bank" if body.payment_method == "transfer" else "cash"
+    await add_balance_move(pid, acct, "out", body.amount, d, "Pembelian Supplier", po.get("supplier", ""))
+    return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
+
+@api.post("/purchase-orders/{pid}/close")
+async def close_purchase_order(pid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"status": "closed"}})
+    return {"ok": True}
+
+@api.delete("/purchase-orders/{pid}")
+async def delete_purchase_order(pid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        return {"ok": True}
+    for it in po.get("items", []):
+        rq = it.get("received_qty", 0) or 0
+        if rq > 0:
+            await adjust_warehouse(it["product_id"], -round(rq * SLOP_PER))
+    await db.purchase_orders.delete_one({"id": pid})
+    await clear_balance_moves(pid)
+    return {"ok": True}
+
 @api.get("/finance/balances")
 async def get_balances(user: dict = Depends(get_current_user)):
     require_owner(user)

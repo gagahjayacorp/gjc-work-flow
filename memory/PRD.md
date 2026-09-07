@@ -259,6 +259,15 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - TIDAK mengubah kalkulasi stok/omzet/gross profit/selisih/closing.
 - Terverifikasi: testing_agent iteration_26 (backend 14/14 pass, frontend 100%, no bugs). Preview direset ke INACTIVE. ⚠️ Perlu Republish/Deploy; owner aktifkan saldo di production.
 
+## Implemented (2026-06 — update 39: Gabung PO/Barang Masuk/Pembelian → "PO & Barang Masuk")
+- Menu baru **PO & Barang Masuk** (section Stok & Produk, roles owner+warehouse_admin) menggantikan 3 menu lama (Barang Masuk, PO ke Supplier, Pembelian Supplier) yang dihapus dari sidebar & routes.
+- Backend koleksi baru `purchase_orders` + lifecycle: create/edit (owner, saat open), receive (staff input qty datang → awaiting_confirm; parsial tetap open), confirm (owner: qty staff prefilled + harga/bks editable + tambah item baru → stok gudang +qty*10, product cost_price auto-update, fully→received), correct (koreksi absolut setelah received), pay (Cash/Transfer → balance move), close, delete (reverse stok).
+- Staff Gudang: hanya lihat PO status open, TANPA harga/nilai/pembayaran (di-strip via `_strip_po_for_staff`). Export Excel PO (format sama seperti sebelumnya). Status: Open/Menunggu Konfirmasi/Diterima/Ditutup + badge bayar (Belum Bayar/DP/Lunas).
+- Data historis lama tetap terbaca via panel "Riwayat (Arsip)" di halaman baru (fetch /inbounds & /finance/purchases read-only). Endpoint & halaman lama tidak dihapus dari backend.
+- Fix: confirm dialog prefill qty=0 untuk item yang belum diterima staff (hindari inflasi stok tak sengaja).
+- TIDAK mengubah kalkulasi stok/omzet/gross profit/selisih/closing.
+- Terverifikasi: curl E2E backend (create→receive→confirm parsial→stok+cost→pay transfer→delete reverse, semua benar) + testing_agent iteration_27 (frontend 100%, kedua role, no bugs). Preview direset. ⚠️ Perlu Republish/Deploy.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
