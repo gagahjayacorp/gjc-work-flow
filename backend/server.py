@@ -310,15 +310,32 @@ class UserCreateBody(BaseModel):
     name: str
     role: str
     branch_id: Optional[str] = None
+    birth_date: Optional[str] = None
+    join_date: Optional[str] = None
+    phone: Optional[str] = None
+    salary: Optional[float] = None
+    note: Optional[str] = None
 
 class UserUpdateBody(BaseModel):
     name: Optional[str] = None
     role: Optional[str] = None
     branch_id: Optional[str] = None
     password: Optional[str] = None
+    birth_date: Optional[str] = None
+    join_date: Optional[str] = None
+    phone: Optional[str] = None
+    salary: Optional[float] = None
+    note: Optional[str] = None
+
+class ChangePasswordBody(BaseModel):
+    current_password: str
+    new_password: str
 
 def clean_user(u: dict) -> dict:
-    return {"id": str(u["_id"]), "email": u["email"], "name": u["name"], "role": u["role"], "branch_id": u.get("branch_id"), "branch_name": u.get("branch_name")}
+    return {"id": str(u["_id"]), "email": u["email"], "name": u["name"], "role": u["role"],
+            "branch_id": u.get("branch_id"), "branch_name": u.get("branch_name"),
+            "birth_date": u.get("birth_date"), "join_date": u.get("join_date"),
+            "phone": u.get("phone"), "salary": u.get("salary"), "note": u.get("note")}
 
 async def branch_name_of(bid: Optional[str]) -> Optional[str]:
     if not bid:
@@ -351,7 +368,8 @@ async def create_user(body: UserCreateBody, user: dict = Depends(get_current_use
         if not branch_name:
             raise HTTPException(status_code=400, detail="Cabang tidak ditemukan")
         branch_id = body.branch_id
-    doc = {"email": email, "password_hash": hash_password(body.password), "name": body.name.strip(), "role": body.role, "branch_id": branch_id, "branch_name": branch_name, "created_at": now_iso()}
+    doc = {"email": email, "password_hash": hash_password(body.password), "name": body.name.strip(), "role": body.role, "branch_id": branch_id, "branch_name": branch_name,
+           "birth_date": body.birth_date or None, "join_date": body.join_date or None, "phone": body.phone or None, "salary": body.salary, "note": body.note or None, "created_at": now_iso()}
     res = await db.users.insert_one(doc)
     doc["_id"] = res.inserted_id
     return clean_user(doc)
@@ -386,8 +404,46 @@ async def update_user(uid: str, body: UserUpdateBody, user: dict = Depends(get_c
         if len(body.password) < 4:
             raise HTTPException(status_code=400, detail="Password minimal 4 karakter")
         upd["password_hash"] = hash_password(body.password)
+    for f in ("birth_date", "join_date", "phone", "note"):
+        v = getattr(body, f)
+        if v is not None:
+            upd[f] = v or None
+    if body.salary is not None:
+        upd["salary"] = body.salary
     await db.users.update_one({"_id": ObjectId(uid)}, {"$set": upd})
     return clean_user(await db.users.find_one({"_id": ObjectId(uid)}))
+
+@api.post("/auth/change-password")
+async def change_password(body: ChangePasswordBody, user: dict = Depends(get_current_user)):
+    full = await db.users.find_one({"_id": ObjectId(user["id"])})
+    if not full or not verify_password(body.current_password, full["password_hash"]):
+        raise HTTPException(status_code=400, detail="Password saat ini salah")
+    if len(body.new_password) < 4:
+        raise HTTPException(status_code=400, detail="Password baru minimal 4 karakter")
+    await db.users.update_one({"_id": ObjectId(user["id"])}, {"$set": {"password_hash": hash_password(body.new_password)}})
+    return {"ok": True}
+
+@api.get("/reports/birthdays")
+async def birthdays(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    today = date.today()
+    tom = today + timedelta(days=1)
+    res = {"today": [], "tomorrow": []}
+    docs = await db.users.find({"birth_date": {"$nin": [None, ""]}}).to_list(500)
+    role_lbl = {"owner": "Owner", "warehouse_admin": "Admin Gudang", "branch_staff": "Staff"}
+    for u in docs:
+        bd = u.get("birth_date") or ""
+        try:
+            m = int(bd[5:7]); dnum = int(bd[8:10])
+        except Exception:
+            continue
+        label = u.get("branch_name") or role_lbl.get(u.get("role"), "")
+        entry = {"name": u["name"], "label": label}
+        if m == today.month and dnum == today.day:
+            res["today"].append(entry)
+        elif m == tom.month and dnum == tom.day:
+            res["tomorrow"].append(entry)
+    return res
 
 @api.delete("/users/{uid}")
 async def delete_user(uid: str, user: dict = Depends(get_current_user)):

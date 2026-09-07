@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import api, { apiErr } from "@/lib/api";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText, Stack,
   Storefront, SignOut, List, X, ChartLineUp, Wallet, UsersThree, Buildings,
-  Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag, FileText, TrendUp,
+  Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag, FileText, TrendUp, Lock,
 } from "@phosphor-icons/react";
 
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -44,6 +47,8 @@ export default function Layout({ children }) {
   const { user, logout, role } = useAuth();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
 
   const isOwner = role === "owner";
   const groups = GROUPS
@@ -57,6 +62,16 @@ export default function Layout({ children }) {
     flat = [dash, price, ...rest].filter(Boolean);
   }
   const doLogout = async () => { await logout(); nav("/login"); };
+  const savePassword = async () => {
+    if (!pw.current || !pw.next) return toast.error("Isi password saat ini & password baru");
+    if (pw.next.length < 4) return toast.error("Password baru minimal 4 karakter");
+    if (pw.next !== pw.confirm) return toast.error("Konfirmasi password tidak cocok");
+    try {
+      await api.post("/auth/change-password", { current_password: pw.current, new_password: pw.next });
+      toast.success("Password berhasil diubah");
+      setPwOpen(false); setPw({ current: "", next: "", confirm: "" });
+    } catch (e) { toast.error(apiErr(e)); }
+  };
 
   const renderLink = (n) => (
     <NavLink key={n.to} to={n.to} end={n.exact} onClick={() => setOpen(false)}
@@ -95,11 +110,26 @@ export default function Layout({ children }) {
             <div className="text-sm font-semibold truncate">{user?.name}</div>
             <div className="text-xs text-muted-foreground">{ROLE_LABEL[role]}{user?.branch_name ? ` • ${user.branch_name}` : ""}</div>
           </div>
+          <button onClick={() => setPwOpen(true)} data-testid="change-password-button" className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
+            <Lock size={20} weight="bold" /> Ubah Password
+          </button>
           <button onClick={doLogout} data-testid="logout-button" className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-slate-600 hover:bg-red-50 hover:text-red-600 transition-colors">
             <SignOut size={20} weight="bold" /> Keluar
           </button>
         </div>
       </aside>
+
+      <Dialog open={pwOpen} onOpenChange={setPwOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Ubah Password</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div><label className="text-sm font-medium">Password Saat Ini</label><input data-testid="cp-current" type="password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Password Baru</label><input data-testid="cp-new" type="password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} placeholder="minimal 4 karakter" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+            <div><label className="text-sm font-medium">Konfirmasi Password Baru</label><input data-testid="cp-confirm" type="password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          </div>
+          <DialogFooter><button data-testid="cp-save" onClick={savePassword} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan Password</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {open && <div className="fixed inset-0 bg-black/30 z-30 lg:hidden" onClick={() => setOpen(false)} />}
 

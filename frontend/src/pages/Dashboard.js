@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, StatCard, rp } from "@/components/ui-kit";
-import { Package, Warehouse, ArrowsClockwise, Truck, TrendUp, Storefront, WarningCircle, Money, CheckCircle, Scales, ChartLineUp } from "@phosphor-icons/react";
+import { Package, Warehouse, ArrowsClockwise, Truck, TrendUp, Storefront, WarningCircle, Money, CheckCircle, Scales, ChartLineUp, Cake } from "@phosphor-icons/react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
 export default function Dashboard() {
@@ -13,11 +13,13 @@ export default function Dashboard() {
   const [summary, setSummary] = useState(null);
   const [trend, setTrend] = useState([]);
   const [trendBranch, setTrendBranch] = useState("");
+  const [bdays, setBdays] = useState({ today: [], tomorrow: [] });
   const load = () => api.get("/dashboard").then((r) => setD(r.data));
   useEffect(() => { load(); }, []);
   useEffect(() => {
     if (isOwner) {
       api.get("/reports/profit-summary").then((r) => setSummary(r.data)).catch(() => {});
+      api.get("/reports/birthdays").then((r) => setBdays(r.data)).catch(() => {});
     }
   }, [isOwner]);
   useEffect(() => {
@@ -27,6 +29,22 @@ export default function Dashboard() {
   return (
     <div>
       <PageHeader title={`Halo, ${user?.name?.split(" ").slice(-1)[0] || ""}`} subtitle={role === "branch_staff" ? `Ringkasan aktivitas ${user?.branch_name}.` : "Ringkasan pergerakan barang & profit seluruh cabang."} />
+      {isOwner && (bdays.today.length > 0 || bdays.tomorrow.length > 0) && (
+        <div className="mb-6 space-y-2" data-testid="birthday-notif">
+          {bdays.today.map((b, i) => (
+            <div key={`t${i}`} className="flex items-center gap-3 bg-gradient-to-r from-[hsl(352,72%,45%)] to-[hsl(352,72%,32%)] text-white rounded-md px-4 py-3" data-testid="birthday-today">
+              <Cake size={22} weight="fill" />
+              <span className="text-sm font-semibold">Hari ini ulang tahun: {b.name}{b.label ? ` (${b.label})` : ""} 🎉</span>
+            </div>
+          ))}
+          {bdays.tomorrow.map((b, i) => (
+            <div key={`m${i}`} className="flex items-center gap-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-4 py-3" data-testid="birthday-tomorrow">
+              <Cake size={22} weight="bold" />
+              <span className="text-sm font-semibold">Besok ulang tahun: {b.name}{b.label ? ` (${b.label})` : ""}</span>
+            </div>
+          ))}
+        </div>
+      )}
       {!d ? <div className="text-muted-foreground">Memuat...</div> : (
         <>
           {role === "branch_staff" ? (

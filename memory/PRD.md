@@ -268,6 +268,13 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - TIDAK mengubah kalkulasi stok/omzet/gross profit/selisih/closing.
 - Terverifikasi: curl E2E backend (create→receive→confirm parsial→stok+cost→pay transfer→delete reverse, semua benar) + testing_agent iteration_27 (frontend 100%, kedua role, no bugs). Preview direset. ⚠️ Perlu Republish/Deploy.
 
+## Implemented (2026-06 — update 40: Profil staff + notif ulang tahun + ubah password)
+- **Profil staff** di Manajemen User: field Tanggal Lahir, Tanggal Join, No. HP, Email, Gaji, Catatan (opsional). Tersimpan di users collection; tabel menampilkan HP/Tgl Lahir/Gaji, dialog edit lengkap. Tidak mengubah sistem login/role/akses.
+- **Notif ulang tahun (Owner only)** di Dashboard: banner H-1 ("Besok ulang tahun: X (label)") & hari H ("Hari ini ulang tahun: X (label)"). Endpoint /api/reports/birthdays cocokkan month-day dari birth_date.
+- **Ubah Password mandiri** (semua role): tombol "Ubah Password" di sidebar footer → dialog (password lama + baru + konfirmasi). Endpoint POST /api/auth/change-password (verifikasi password lama via bcrypt). Owner tetap bisa set password staff langsung dari Manajemen User (field password di update_user, sudah ada).
+- Auth: bcrypt (sesuai playbook), tidak mengubah login/JWT/cookie/seed.
+- Terverifikasi curl: profil tersimpan, birthdays today, owner-set pw login OK, self change-password (wrong current ditolak, correct sukses, login pw baru OK) + screenshot UI. ⚠️ Perlu Republish/Deploy.
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
