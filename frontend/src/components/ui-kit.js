@@ -12,7 +12,7 @@ export function PageHeader({ title, subtitle, action }) {
   );
 }
 
-export function StatCard({ label, value, icon: Icon, tone = "default" }) {
+export function StatCard({ label, value, icon: Icon, tone = "default", onClick, testid }) {
   const tones = {
     default: "text-slate-700 bg-slate-100",
     blue: "text-primary bg-blue-50",
@@ -21,12 +21,12 @@ export function StatCard({ label, value, icon: Icon, tone = "default" }) {
     red: "text-red-600 bg-red-50",
   };
   return (
-    <div className="bg-white border border-border rounded-md p-5 hover:shadow-sm hover:-translate-y-[1px] transition-transform">
-      <div className="flex items-center justify-between">
+    <div onClick={onClick} data-testid={testid} className={`bg-white border border-border rounded-md p-5 transition-all ${onClick ? "cursor-pointer hover:shadow-md hover:-translate-y-[2px] hover:border-primary/40" : "hover:shadow-sm hover:-translate-y-[1px]"}`}>
+      <div className="flex items-center justify-between gap-2">
         <span className="text-xs uppercase tracking-[0.15em] text-muted-foreground font-semibold">{label}</span>
-        {Icon && <span className={`h-9 w-9 rounded-md flex items-center justify-center ${tones[tone]}`}><Icon size={18} weight="bold" /></span>}
+        {Icon && <span className={`h-9 w-9 rounded-md flex items-center justify-center shrink-0 ${tones[tone]}`}><Icon size={18} weight="bold" /></span>}
       </div>
-      <div className="font-head text-2xl sm:text-3xl font-extrabold mt-3 tracking-tight">{value}</div>
+      <div className="font-head text-xl sm:text-2xl lg:text-3xl font-extrabold mt-3 tracking-tight break-words leading-tight">{value}</div>
     </div>
   );
 }

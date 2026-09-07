@@ -62,26 +62,26 @@ export default function Dashboard() {
         <>
           {role === "branch_staff" ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <StatCard label="SKU Aktif" value={d.total_skus} icon={Package} tone="blue" />
-              <StatCard label="Stok Cabang" value={d.branch_total} icon={Storefront} />
-              <StatCard label="Refill Diajukan" value={d.pending_refills} icon={ArrowsClockwise} tone="amber" />
-              <StatCard label="Perlu Diterima" value={d.to_receive} icon={Truck} tone="blue" />
-              <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" />
+              <StatCard label="SKU Aktif" value={d.total_skus} icon={Package} tone="blue" testid="stat-sku" />
+              <StatCard label="Stok Cabang" value={d.branch_total} icon={Storefront} onClick={() => nav("/branch-stock")} testid="stat-branch-stock" />
+              <StatCard label="Refill Diajukan" value={d.pending_refills} icon={ArrowsClockwise} tone="amber" onClick={() => nav("/refills")} testid="stat-refill" />
+              <StatCard label="Perlu Diterima" value={d.to_receive} icon={Truck} tone="blue" onClick={() => nav("/refills")} testid="stat-to-receive" />
+              <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" testid="stat-sold" />
             </div>
           ) : (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard label="SKU Aktif" value={d.total_skus} icon={Package} tone="blue" />
-                <StatCard label="Stok Gudang" value={d.warehouse_total} icon={Warehouse} />
-                <StatCard label="Refill Menunggu" value={d.pending_refills} icon={ArrowsClockwise} tone="amber" />
-                <StatCard label="Sedang Serah Terima" value={d.in_transit} icon={Truck} tone="blue" />
-                <StatCard label="Stok Menipis (≤5)" value={d.low_stock} icon={WarningCircle} tone="red" />
-                {isOwner && <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" />}
-                {isOwner && <StatCard label="Omzet Hari Ini" value={rp(d.omzet_today)} icon={Money} tone="green" />}
-                {isOwner && <StatCard label="Gross Profit Hari Ini" value={rp(d.profit_today)} icon={TrendUp} tone="green" />}
-                {isOwner && <StatCard label="Margin Hari Ini" value={rp(d.gross_today)} icon={ChartLineUp} tone="green" />}
-                {isOwner && <StatCard label="Net Profit Hari Ini" value={rp(summary?.daily?.net_profit || 0)} icon={TrendUp} tone="green" />}
-                {isOwner && <StatCard label="Selisih Uang Hari Ini" value={rp(d.selisih_today)} icon={Scales} tone={(d.selisih_today || 0) === 0 ? "default" : "amber"} />}
+                <StatCard label="SKU Aktif" value={d.total_skus} icon={Package} tone="blue" onClick={() => nav("/products")} testid="stat-sku" />
+                <StatCard label="Stok Gudang" value={d.warehouse_total} icon={Warehouse} onClick={() => nav("/warehouse")} testid="stat-warehouse" />
+                <StatCard label="Refill Menunggu" value={d.pending_refills} icon={ArrowsClockwise} tone="amber" onClick={() => nav("/refills")} testid="stat-refill" />
+                <StatCard label="Sedang Serah Terima" value={d.in_transit} icon={Truck} tone="blue" onClick={() => nav("/purchase-orders")} testid="stat-in-transit" />
+                <StatCard label="Stok Menipis (≤5)" value={d.low_stock} icon={WarningCircle} tone="red" onClick={() => nav("/warehouse")} testid="stat-low-stock" />
+                {isOwner && <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" onClick={() => nav("/profit")} testid="stat-sold" />}
+                {isOwner && <StatCard label="Omzet Hari Ini" value={rp(d.omzet_today)} icon={Money} tone="green" onClick={() => nav("/profit")} testid="stat-omzet" />}
+                {isOwner && <StatCard label="Gross Profit Hari Ini" value={rp(d.profit_today)} icon={TrendUp} tone="green" onClick={() => nav("/profit")} testid="stat-gross" />}
+                {isOwner && <StatCard label="Margin Hari Ini" value={rp(d.gross_today)} icon={ChartLineUp} tone="green" onClick={() => nav("/profit")} testid="stat-margin" />}
+                {isOwner && <StatCard label="Net Profit Hari Ini" value={rp(summary?.daily?.net_profit || 0)} icon={TrendUp} tone="green" onClick={() => nav("/profit")} testid="stat-net" />}
+                {isOwner && <StatCard label="Selisih Uang Hari Ini" value={rp(d.selisih_today)} icon={Scales} tone={(d.selisih_today || 0) === 0 ? "default" : "amber"} onClick={() => nav("/audit")} testid="stat-selisih" />}
               </div>
 
               <h2 className="font-head text-lg font-bold mt-8 mb-3">Ringkasan per Cabang</h2>

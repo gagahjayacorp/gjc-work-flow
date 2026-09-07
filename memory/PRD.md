@@ -274,6 +274,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Ubah Password mandiri** (semua role): tombol "Ubah Password" di sidebar footer → dialog (password lama + baru + konfirmasi). Endpoint POST /api/auth/change-password (verifikasi password lama via bcrypt). Owner tetap bisa set password staff langsung dari Manajemen User (field password di update_user, sudah ada).
 - Auth: bcrypt (sesuai playbook), tidak mengubah login/JWT/cookie/seed.
 - **Ucapan ulang tahun pribadi (update 41)**: pada hari H, user yang berulang tahun melihat banner ucapan di atas dashboard sendiri ("Halo X, Selamat Ulang Tahun! 🎂 ..."). Semua role, responsif. `public_user` & `/auth/me` kini menyertakan `birth_date`.
+
+## Implemented (2026-06 — update 42: Mobile fixes + dashboard cards clickable)
+- **Laporan Profit mobile**: tabel cabang jadi card per cabang (2 kolom: Terjual/Omzet/Cash/QRIS/Diskon/Operasional/Gross Profit/Selisih + Status), tabel tetap untuk desktop (`hidden sm:block`). Ringkasan Total GP/OPEX/Net Profit responsif (px & shrink-0).
+- **Dashboard StatCard**: font angka responsif (`text-xl sm:text-2xl lg:text-3xl`) + `break-words leading-tight` agar nominal ratusan juta/miliaran tidak terpotong di mobile.
+- **StatCard clickable**: prop `onClick`+`testid`; cursor-pointer + hover lift saat bisa diklik. Mapping: SKU→/products, Stok Gudang/Stok Menipis→/warehouse, Refill→/refills, Serah Terima→/purchase-orders, Terjual/Omzet/GP/Margin/Net→/profit, Selisih→/audit. Hanya diklik jika role punya akses (branch_staff: SKU & Terjual non-clickable, Stok Cabang→/branch-stock, Refill/Perlu Diterima→/refills). Desktop tak berubah selain hover.
+- Terverifikasi screenshot mobile (390px) + klik Omzet→/profit.
 - Terverifikasi curl: profil tersimpan, birthdays today, owner-set pw login OK, self change-password (wrong current ditolak, correct sukses, login pw baru OK) + screenshot UI. ⚠️ Perlu Republish/Deploy.
 
 ## Backlog / Next
