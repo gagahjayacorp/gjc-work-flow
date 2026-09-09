@@ -44,11 +44,11 @@ export default function Login() {
 
       <div className="flex items-center justify-center p-6 lg:p-12 bg-white">
         <form onSubmit={submit} className="w-full max-w-sm" data-testid="login-form">
-          <div className="lg:hidden flex items-center gap-2 mb-8">
-            <img src="/gjc-logo.png?v=7" alt="GJC" className="h-20 w-20 object-contain" />
-            <span className="font-head font-extrabold text-xl">GJC Work Flow</span>
+          <div className="lg:hidden flex flex-col items-center text-center mb-10">
+            <img src="/gjc-logo.png?v=7" alt="GJC" className="h-32 w-32 object-contain" />
+            <span className="font-head font-extrabold text-3xl mt-3 tracking-tight">GJC Work Flow</span>
           </div>
-          <h1 className="font-head text-3xl font-extrabold tracking-tight">Masuk</h1>
+          <h1 className="font-head text-3xl font-extrabold tracking-tight text-center lg:text-left">Masuk</h1>
 
           <label className="text-sm font-medium mt-8 block">Email</label>
           <input data-testid="email-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
