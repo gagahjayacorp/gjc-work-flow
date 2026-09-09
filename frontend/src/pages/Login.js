@@ -32,7 +32,7 @@ export default function Login() {
         <div className="absolute inset-0 bg-primary/70" />
         <div className="relative z-10 p-12 flex flex-col justify-between h-full text-white">
           <div className="flex items-center gap-2">
-            <img src="/gjc-logo.png?v=4" alt="GJC" className="h-12 w-12 object-contain" />
+            <img src="/gjc-logo.png?v=5" alt="GJC" className="h-12 w-12 object-contain" />
             <span className="font-head font-extrabold text-xl">GJC Work Flow</span>
           </div>
           <div>
@@ -45,7 +45,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-6 lg:p-12 bg-white">
         <form onSubmit={submit} className="w-full max-w-sm" data-testid="login-form">
           <div className="lg:hidden flex items-center gap-2 mb-8">
-            <img src="/gjc-logo.png?v=4" alt="GJC" className="h-12 w-12 object-contain" />
+            <img src="/gjc-logo.png?v=5" alt="GJC" className="h-12 w-12 object-contain" />
             <span className="font-head font-extrabold text-xl">GJC Work Flow</span>
           </div>
           <h1 className="font-head text-3xl font-extrabold tracking-tight">Masuk</h1>
