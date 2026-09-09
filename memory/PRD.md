@@ -287,6 +287,12 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - **Kartu ringkasan atas Laporan Profit** (Total Omzet/Selisih/Gross Profit) & **Saldo Usaha Utama arus kas** (Masuk/Keluar Hari Ini & Bulan Ini): font `text-xl sm:text-2xl` + `break-words leading-tight` → angka besar tidak terpotong di mobile; desktop tetap.
 - Terverifikasi screenshot mobile (390px): tabel scroll (kolom kanan tampil), kartu uang utuh.
 
+## Implemented (2026-06 — update 44: Logo baru GJC (transparan) + semua icon aplikasi)
+- Logo baru dari user diproses: background gelap dihapus (rembg u2net) → cutout transparan tajam, hanya emblem + tulisan "GJC Work Flow". Disimpan `public/gjc-logo.png`.
+- Semua icon PWA/aplikasi di-regenerate dari logo baru: favicon.ico (16-64), favicon-16/32.png, apple-touch-icon.png (180), icon-192.png, icon-512.png (padded square, transparan).
+- Referensi kode di-bump cache-bust: `/gjc-logo.png?v=4` (Login.js, Layout.js), index.html icon links `?v=4`, manifest icons `?v=4`. Nama tetap "GJC Work Flow".
+- Terverifikasi screenshot login (logo transparan tampil rapi).
+
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
 - P1: Export Laporan Profit Harian, OPEX & Laporan Keuangan ke PDF/Excel.
