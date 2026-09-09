@@ -291,7 +291,7 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - Logo baru dari user diproses: background gelap dihapus (rembg u2net) → cutout transparan tajam, hanya emblem + tulisan "GJC Work Flow". Disimpan `public/gjc-logo.png`.
 - Semua icon PWA/aplikasi di-regenerate dari logo baru: favicon.ico (16-64), favicon-16/32.png, apple-touch-icon.png (180), icon-192.png, icon-512.png (padded square, transparan).
 - Referensi kode di-bump cache-bust: `/gjc-logo.png?v=4` (Login.js, Layout.js), index.html icon links `?v=4`, manifest icons `?v=4`. Nama tetap "GJC Work Flow".
-- Terverifikasi screenshot login (logo transparan tampil rapi). Update v5: cutout diperbaiki pakai alpha-matting (edge halus, logo utuh tidak terpotong), bump `?v=5`.
+- Terverifikasi screenshot login (logo transparan tampil rapi). Update v6: pakai versi Gemini (kedua sayap utuh) di-cutout via rembg alpha-matting pada latar terang → edge tajam, logo utuh. Bump `?v=6`.
 
 ## Backlog / Next
 - P1: Sticky search bar di form Closing (cari cepat di antara 130+ SKU).
