@@ -45,8 +45,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-6 lg:p-12 bg-white">
         <form onSubmit={submit} className="w-full max-w-sm" data-testid="login-form">
           <div className="lg:hidden flex flex-col items-center text-center mb-10">
-            <img src="/gjc-logo.png?v=7" alt="GJC" className="h-32 w-32 object-contain" />
-            <span className="font-head font-extrabold text-3xl mt-3 tracking-tight">GJC Work Flow</span>
+            <img src="/gjc-logo.png?v=7" alt="GJC" className="h-44 w-44 object-contain" />
           </div>
           <h1 className="font-head text-3xl font-extrabold tracking-tight text-center lg:text-left">Masuk</h1>
 
