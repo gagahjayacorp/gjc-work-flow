@@ -1844,6 +1844,9 @@ async def list_purchase_orders(user: dict = Depends(get_current_user)):
         for it in po["items"]:
             it["name"] = prods.get(it["product_id"], {}).get("name", it.get("name", "?"))
         _po_recompute(po)
+    # Urutkan: tanggal PO terbaru → terlama, lalu PO aktif (Open/menunggu) di atas yang selesai/ditutup
+    rows.sort(key=lambda po: po.get("date") or "", reverse=True)
+    rows.sort(key=lambda po: 1 if po.get("status") in ("received", "closed") else 0)
     if user["role"] == "warehouse_admin":
         return [_strip_po_for_staff(po) for po in rows if po["status"] == "open"]
     return rows
