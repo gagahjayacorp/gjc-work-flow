@@ -2225,6 +2225,14 @@ async def balance_mutasi(account: Optional[str] = None, start: Optional[str] = N
     return {"moves": out, "cash_opening": cash_open, "bank_opening": bank_open,
             "activated": bool(s.get("activated"))}
 
+async def _archive_closing(c: dict, user: dict, reason: str):
+    c.pop("_id", None)
+    moves = await db.balance_moves.find({"ref": c["id"]}, {"_id": 0}).to_list(2000)
+    await db.closings_archive.insert_one({**c, "archived_at": now_iso(), "archived_by": user["name"],
+                                          "archive_reason": reason, "archived_balance_moves": moves})
+    await db.closings.delete_one({"id": c["id"]})
+    await clear_balance_moves(c["id"])
+
 @api.post("/admin/cleanup-duplicate-closings")
 async def cleanup_duplicate_closings(user: dict = Depends(get_current_user)):
     require_owner(user)
@@ -2234,16 +2242,44 @@ async def cleanup_duplicate_closings(user: dict = Depends(get_current_user)):
         if c.get("synthetic"):
             continue
         groups.setdefault((c.get("branch_id"), c.get("date"), c.get("created_by_id") or c.get("created_by")), []).append(c)
-    removed = 0
+    archived = 0
     for arr in groups.values():
         if len(arr) <= 1:
             continue
         arr.sort(key=lambda c: (c.get("edited_at") or c.get("created_at") or ""), reverse=True)
         for c in arr[1:]:
-            await db.closings.delete_one({"id": c["id"]})
-            await clear_balance_moves(c["id"])
-            removed += 1
-    return {"ok": True, "removed": removed}
+            await _archive_closing(c, user, "Duplikat (cabang+tanggal+akun sama)")
+            archived += 1
+    return {"ok": True, "removed": archived, "archived": archived}
+
+@api.get("/admin/archived-closings")
+async def list_archived_closings(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    return await db.closings_archive.find({}, {"_id": 0, "archived_balance_moves": 0}).sort("archived_at", -1).to_list(2000)
+
+@api.post("/admin/archived-closings/{aid}/restore")
+async def restore_archived_closing(aid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    a = await db.closings_archive.find_one({"id": aid})
+    if not a:
+        raise HTTPException(status_code=404, detail="Arsip closing tidak ditemukan")
+    if await db.closings.find_one({"id": aid}):
+        raise HTTPException(status_code=400, detail="Closing dengan id ini sudah aktif")
+    a.pop("_id", None)
+    moves = a.pop("archived_balance_moves", []) or []
+    a.pop("archived_at", None); a.pop("archived_by", None); a.pop("archive_reason", None)
+    await db.closings.insert_one(a)
+    for m in moves:
+        m.pop("_id", None)
+        await db.balance_moves.insert_one(m)
+    await db.closings_archive.delete_one({"id": aid})
+    return {"ok": True}
+
+@api.delete("/admin/archived-closings/{aid}")
+async def delete_archived_closing(aid: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await db.closings_archive.delete_one({"id": aid})
+    return {"ok": True}
 
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):

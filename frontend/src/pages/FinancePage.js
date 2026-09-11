@@ -12,6 +12,8 @@ export default function FinancePage() {
   const [manual, setManual] = useState([]);
   const [setors, setSetors] = useState([]);
   const [openReset, setOpenReset] = useState(false);
+  const [openArchive, setOpenArchive] = useState(false);
+  const [archived, setArchived] = useState([]);
   const [openInit, setOpenInit] = useState(false);
   const [openAdjust, setOpenAdjust] = useState(false);
   const [openSetor, setOpenSetor] = useState(false);
@@ -91,8 +93,14 @@ export default function FinancePage() {
     } catch (e) { toast.error(apiErr(e)); }
   };
   const cleanupDupes = async () => {
-    if (!window.confirm("Bersihkan closing duplikat (cabang + tanggal sama)? Hanya catatan terbaru yang disimpan.")) return;
-    try { const r = await api.post("/admin/cleanup-duplicate-closings"); toast.success(`${r.data.removed} closing duplikat dihapus`); refreshAll(); }
+    if (!window.confirm("Bersihkan closing duplikat (cabang + tanggal + akun sama)? Duplikat akan DIARSIPKAN (bisa di-restore), bukan dihapus permanen. Hanya catatan terbaru yang tetap aktif.")) return;
+    try { const r = await api.post("/admin/cleanup-duplicate-closings"); toast.success(`${r.data.archived} closing duplikat diarsipkan (bisa di-restore)`); refreshAll(); }
+    catch (e) { toast.error(apiErr(e)); }
+  };
+  const loadArchived = () => api.get("/admin/archived-closings").then((r) => setArchived(r.data));
+  const openArchiveDialog = () => { loadArchived(); setOpenArchive(true); };
+  const restoreClosing = async (aid) => {
+    try { await api.post(`/admin/archived-closings/${aid}/restore`); toast.success("Closing dipulihkan & saldo dikembalikan"); loadArchived(); refreshAll(); }
     catch (e) { toast.error(apiErr(e)); }
   };
 
@@ -206,9 +214,10 @@ export default function FinancePage() {
 
       <div className="mt-10 border border-red-200 rounded-md p-5 bg-red-50/40">
         <h2 className="font-head text-base font-bold text-red-700 flex items-center gap-2"><Warning size={18} weight="fill" /> Zona Berbahaya</h2>
-        <p className="text-sm text-muted-foreground mt-1 mb-3">Bersihkan closing duplikat, atau reset semua data transaksi & stok. Produk/SKU, user, dan cabang tetap aman.</p>
+        <p className="text-sm text-muted-foreground mt-1 mb-3">Bersihkan closing duplikat (diarsipkan, bisa di-restore), atau reset semua data transaksi & stok. Produk/SKU, user, dan cabang tetap aman.</p>
         <div className="flex flex-wrap gap-2">
           <button data-testid="cleanup-dupes-btn" onClick={cleanupDupes} className="h-10 px-4 rounded-md border border-amber-400 text-amber-700 font-semibold hover:bg-amber-50 transition-colors">Bersihkan Closing Duplikat</button>
+          <button data-testid="archive-closings-btn" onClick={openArchiveDialog} className="h-10 px-4 rounded-md border border-border font-semibold hover:bg-slate-50 transition-colors">Arsip Closing</button>
           <button data-testid="reset-data-btn" onClick={() => setOpenReset(true)} className="h-10 px-4 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors">Reset All Data</button>
         </div>
       </div>
@@ -280,6 +289,32 @@ export default function FinancePage() {
             <div><label className="text-sm font-medium">Catatan (opsional)</label><input data-testid="setor-note-input" value={setorForm.note} onChange={(e) => setSetorForm({ ...setorForm, note: e.target.value })} placeholder="cth: setor ke BCA" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
           <DialogFooter><button data-testid="save-setor-btn" onClick={saveSetor} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">{setorForm.id ? "Simpan" : "Setor"}</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Arsip Closing */}
+      <Dialog open={openArchive} onOpenChange={setOpenArchive}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><DialogTitle>Arsip Closing</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Closing yang diarsipkan dari pembersihan duplikat. Klik <b>Pulihkan</b> untuk mengaktifkan kembali (saldo ikut dikembalikan).</p>
+          <div className="max-h-[55vh] overflow-y-auto -mx-2 px-2">
+            {archived.length === 0 ? (
+              <div className="py-10 text-center text-muted-foreground text-sm">Belum ada closing yang diarsipkan.</div>
+            ) : (
+              <div className="space-y-2">
+                {archived.map((a) => (
+                  <div key={a.id} className="border border-border rounded-md p-3 flex items-center justify-between gap-3 flex-wrap" data-testid={`archived-row-${a.id}`}>
+                    <div className="text-sm">
+                      <div className="font-semibold">{a.branch_name || a.branch_id} — {a.date}</div>
+                      <div className="text-muted-foreground text-xs">Oleh {a.created_by || "-"} • Cash {rp(a.total_cash || 0)} • QRIS {rp(a.total_qris || 0)}</div>
+                      <div className="text-muted-foreground text-[11px] mt-0.5">Diarsipkan {a.archived_at ? new Date(a.archived_at).toLocaleString("id-ID") : "-"} • {a.archive_reason || ""}</div>
+                    </div>
+                    <button data-testid={`restore-closing-${a.id}`} onClick={() => restoreClosing(a.id)} className="h-9 px-3 rounded-md bg-primary text-white font-semibold text-sm hover:bg-[hsl(352,72%,38%)] transition-colors">Pulihkan</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 

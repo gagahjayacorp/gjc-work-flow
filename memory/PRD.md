@@ -325,3 +325,8 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Validasi anti-duplikat closing dikembalikan ke per (cabang + tanggal + akun): dedup_closings, create_closing, my-status, dan cleanup-duplicate-closings semuanya pakai key (branch_id, date, created_by_id/created_by). Dua akun berbeda boleh closing di cabang+tanggal sama.
 - Investigasi production (read-only via deployer): closing KFT yang hilang TIDAK recoverable — tidak ada duplikat (branch,date), tidak ada soft-delete/arsip/backup (hard delete). Harus input ulang manual. Referensi: closing KFT terakhir 2026-09-11 (Cash 1.688.000 / QRIS 269.000).
 - REKOMENDASI belum dikerjakan (menunggu persetujuan user): ubah cleanup duplikat jadi soft-delete/arsip agar tidak hilang permanen.
+
+## CHANGELOG — 2026-06 (Soft-delete arsip closing duplikat + deploy)
+- Tombol "Bersihkan Closing Duplikat" kini SOFT-DELETE: duplikat dipindah ke koleksi `closings_archive` beserta balance_moves-nya (tidak dihapus permanen). Endpoint: POST /admin/cleanup-duplicate-closings (mengarsip), GET /admin/archived-closings, POST /admin/archived-closings/{id}/restore, DELETE /admin/archived-closings/{id}.
+- Restore mengembalikan closing ke koleksi aktif + re-insert balance moves (saldo pulih). Teruji: 6 assertion curl PASS + UI dialog "Arsip Closing" di FinancePage.
+- Deploy semua perubahan diinisiasi (async).
