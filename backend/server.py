@@ -2284,7 +2284,7 @@ async def delete_archived_closing(aid: str, user: dict = Depends(get_current_use
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):
     require_owner(user)
-    for coll in ("closings", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "cash_in", "opname_logs", "balance_moves"):
+    for coll in ("closings", "closings_archive", "refills", "restocks", "direct_sales", "inbounds", "opex", "branch_stock", "warehouse_stock", "purchases", "purchase_orders", "cash_in", "opname_logs", "balance_moves"):
         await db[coll].delete_many({})
     await db.settings.update_one({"key": "finance"}, {"$set": {"opening_balance": 0.0}}, upsert=True)
     await db.settings.update_one({"key": "balance"}, {"$set": {"activated": False, "cash_opening": 0.0, "bank_opening": 0.0}}, upsert=True)

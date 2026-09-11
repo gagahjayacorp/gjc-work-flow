@@ -330,3 +330,8 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Tombol "Bersihkan Closing Duplikat" kini SOFT-DELETE: duplikat dipindah ke koleksi `closings_archive` beserta balance_moves-nya (tidak dihapus permanen). Endpoint: POST /admin/cleanup-duplicate-closings (mengarsip), GET /admin/archived-closings, POST /admin/archived-closings/{id}/restore, DELETE /admin/archived-closings/{id}.
 - Restore mengembalikan closing ke koleksi aktif + re-insert balance moves (saldo pulih). Teruji: 6 assertion curl PASS + UI dialog "Arsip Closing" di FinancePage.
 - Deploy semua perubahan diinisiasi (async).
+
+## CHANGELOG — 2026-06 (Perluas cakupan Reset All Data + deploy)
+- POST /admin/reset-data kini juga menghapus koleksi `purchase_orders` dan `closings_archive` (sebelumnya terlewat). Reset penuh membersihkan semua transaksi + stok, menonaktifkan saldo, mempertahankan master (branches, products, users, settings).
+- Reset harus dijalankan user via tombol "Reset All Data" (Zona Berbahaya) di production — main agent tidak bisa menulis ke production.
+- Deploy diinisiasi (async).
