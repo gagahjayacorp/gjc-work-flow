@@ -320,3 +320,8 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Halaman baru "Mutasi Saldo" (`GET /api/finance/mutasi`): filter akun (cash/bank/all) + rentang tanggal, kolom Waktu/Akun/Jenis/Keterangan/Nominal/Saldo-Setelahnya, urut terbaru→terlama, running balance per akun dari saldo awal.
 - Verifikasi: 32 assertion curl backend PASS; testing_agent frontend 8 flow 100% PASS (iteration_28.json).
 - Frontend: FinancePage.js (rewrite), MutasiSaldo.js (baru), OpexPage.js, DirectSalePage.js, PurchaseOrders.js, Layout.js (menu Mutasi Saldo), App.js (route /mutasi).
+
+## CHANGELOG — 2026-06 (Fix validasi duplikat closing + investigasi KFT)
+- Validasi anti-duplikat closing dikembalikan ke per (cabang + tanggal + akun): dedup_closings, create_closing, my-status, dan cleanup-duplicate-closings semuanya pakai key (branch_id, date, created_by_id/created_by). Dua akun berbeda boleh closing di cabang+tanggal sama.
+- Investigasi production (read-only via deployer): closing KFT yang hilang TIDAK recoverable — tidak ada duplikat (branch,date), tidak ada soft-delete/arsip/backup (hard delete). Harus input ulang manual. Referensi: closing KFT terakhir 2026-09-11 (Cash 1.688.000 / QRIS 269.000).
+- REKOMENDASI belum dikerjakan (menunggu persetujuan user): ubah cleanup duplikat jadi soft-delete/arsip agar tidak hilang permanen.
