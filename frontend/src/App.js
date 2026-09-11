@@ -24,6 +24,7 @@ import OpexPage from "@/pages/OpexPage";
 import UsersPage from "@/pages/UsersPage";
 import BranchesPage from "@/pages/BranchesPage";
 import FinancePage from "@/pages/FinancePage";
+import MutasiSaldo from "@/pages/MutasiSaldo";
 import FinanceReport from "@/pages/FinanceReport";
 import PriceList from "@/pages/PriceList";
 import SetInitialStock from "@/pages/SetInitialStock";
@@ -62,6 +63,7 @@ function App() {
           <Route path="/opname" element={page(<StockOpname />, ["owner", "warehouse_admin"])} />
           <Route path="/audit" element={page(<AuditReport />, ["owner"])} />
           <Route path="/finance" element={page(<FinancePage />, ["owner"])} />
+          <Route path="/mutasi" element={page(<MutasiSaldo />, ["owner"])} />
           <Route path="/finance-report" element={page(<FinanceReport />, ["owner"])} />
           <Route path="/users" element={page(<UsersPage />, ["owner"])} />
           <Route path="/branches" element={page(<BranchesPage />, ["owner"])} />

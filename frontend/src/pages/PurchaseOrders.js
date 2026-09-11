@@ -62,6 +62,9 @@ export default function PurchaseOrders() {
   const [payFor, setPayFor] = useState(null);
   const [payAmt, setPayAmt] = useState("");
   const [payMethod, setPayMethod] = useState("cash");
+  const [payEdit, setPayEdit] = useState(null); // {po, pay}
+  const [payEditAmt, setPayEditAmt] = useState("");
+  const [payEditMethod, setPayEditMethod] = useState("cash");
 
   const load = () => api.get("/purchase-orders").then((r) => setList(r.data));
   useEffect(() => {
@@ -139,6 +142,18 @@ export default function PurchaseOrders() {
     try { await api.post(`/purchase-orders/${payFor.id}/pay`, { amount: amt, payment_method: payMethod }); toast.success(payMethod === "transfer" ? "Pembayaran dicatat, saldo Rekening terpotong" : "Pembayaran dicatat, saldo Cash terpotong"); setPayFor(null); load(); }
     catch (e) { toast.error(apiErr(e)); }
   };
+  const openEditPay = (po, pay) => { setPayEdit({ po, pay }); setPayEditAmt(String(Math.round(pay.amount || 0))); setPayEditMethod(pay.method || "cash"); };
+  const doEditPay = async () => {
+    const amt = Number(payEditAmt);
+    if (!amt || amt <= 0) return toast.error("Nominal harus lebih dari 0");
+    try { await api.put(`/purchase-orders/${payEdit.po.id}/pay/${payEdit.pay.id}`, { amount: amt, payment_method: payEditMethod, date: payEdit.pay.date }); toast.success("Pembayaran diperbarui & saldo disesuaikan"); setPayEdit(null); load(); }
+    catch (e) { toast.error(apiErr(e)); }
+  };
+  const delPay = async (po, pay) => {
+    if (!window.confirm("Hapus pembayaran ini? Saldo akan dikembalikan.")) return;
+    try { await api.delete(`/purchase-orders/${po.id}/pay/${pay.id}`); toast.success("Pembayaran dihapus & saldo dikembalikan"); load(); }
+    catch (e) { toast.error(apiErr(e)); }
+  };
 
   const closePO = async (po) => { if (!window.confirm(`Tutup PO "${po.supplier}"?`)) return; try { await api.post(`/purchase-orders/${po.id}/close`); toast.success("PO ditutup"); load(); } catch (e) { toast.error(apiErr(e)); } };
   const deletePO = async (po) => { if (!window.confirm(`Hapus PO "${po.supplier}"? Stok yang sudah masuk akan dikembalikan.`)) return; try { await api.delete(`/purchase-orders/${po.id}`); toast.success("PO dihapus"); load(); } catch (e) { toast.error(apiErr(e)); } };
@@ -194,6 +209,25 @@ export default function PurchaseOrders() {
                   </span>
                 ))}
               </div>
+              {isOwner && (po.payments || []).length > 0 && (
+                <div className="mt-3 border-t border-border pt-3" data-testid={`po-payments-${po.id}`}>
+                  <div className="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-1.5">Riwayat Pembayaran</div>
+                  <div className="space-y-1.5">
+                    {po.payments.map((pay, i) => (
+                      <div key={pay.id || i} className="flex items-center gap-2 text-sm flex-wrap" data-testid={`po-pay-row-${po.id}-${i}`}>
+                        <span className="text-[10px] uppercase tracking-wider rounded px-1.5 py-0.5 font-semibold bg-amber-100 text-amber-800">{pay.kind || "Bayar"}</span>
+                        <span className="text-xs text-muted-foreground">{pay.date}</span>
+                        <span className="text-xs text-muted-foreground">• {pay.method === "transfer" ? "Rekening" : "Cash"}</span>
+                        <span className="tabular-nums font-semibold text-red-600">−{rp(pay.amount)}</span>
+                        {pay.id && <span className="flex gap-1 ml-auto">
+                          <button data-testid={`edit-pay-${po.id}-${i}`} onClick={() => openEditPay(po, pay)} className="text-slate-500 hover:bg-slate-100 rounded p-1 inline-flex"><PencilSimple size={14} /></button>
+                          <button data-testid={`del-pay-${po.id}-${i}`} onClick={() => delPay(po, pay)} className="text-red-600 hover:bg-red-50 rounded p-1 inline-flex"><Trash size={14} /></button>
+                        </span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
@@ -345,6 +379,21 @@ export default function PurchaseOrders() {
             </div>
           </div>
           <DialogFooter><button data-testid="po-confirm-pay-btn" onClick={doPay} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Bayar</button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Edit Payment */}
+      <Dialog open={!!payEdit} onOpenChange={(o) => !o && setPayEdit(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Pembayaran — {payEdit?.po?.supplier}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{payEdit?.pay?.kind || "Pembayaran"} tanggal {payEdit?.pay?.date}. Perubahan otomatis menyesuaikan saldo.</p>
+          <div><label className="text-sm font-medium">Nominal Bayar (Rp)</label><MoneyInput data-testid="po-pay-edit-amount" value={payEditAmt} onChange={(v) => setPayEditAmt(v)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
+          <div><label className="text-sm font-medium">Metode Pembayaran</label>
+            <div className="mt-1 flex gap-2">
+              <button type="button" data-testid="po-pay-edit-cash" onClick={() => setPayEditMethod("cash")} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${payEditMethod === "cash" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Cash</button>
+              <button type="button" data-testid="po-pay-edit-transfer" onClick={() => setPayEditMethod("transfer")} className={`flex-1 h-10 rounded-md border font-semibold text-sm transition-colors ${payEditMethod === "transfer" ? "bg-primary text-white border-primary" : "border-border hover:bg-slate-50"}`}>Transfer</button>
+            </div>
+          </div>
+          <DialogFooter><button data-testid="po-save-edit-pay-btn" onClick={doEditPay} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors">Simpan</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText, Stack,
   Storefront, SignOut, List, X, ChartLineUp, Wallet, UsersThree, Buildings,
-  Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag, FileText, TrendUp, Lock,
+  Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag, FileText, TrendUp, Lock, ArrowsLeftRight,
 } from "@phosphor-icons/react";
 
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -30,6 +30,7 @@ const GROUPS = [
   ] },
   { label: "Keuangan", items: [
     { to: "/finance", label: "Saldo & Arus Kas", icon: Bank, roles: ["owner"] },
+    { to: "/mutasi", label: "Mutasi Saldo", icon: ArrowsLeftRight, roles: ["owner"] },
     { to: "/opex", label: "Biaya Operasional", icon: Wallet, roles: ["owner"] },
     { to: "/audit", label: "Laporan Closing", icon: MagnifyingGlass, roles: ["owner"] },
     { to: "/finance-report", label: "Laporan Keuangan", icon: Receipt, roles: ["owner"] },

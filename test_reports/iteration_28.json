@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend E2E testing of GJC Work Flow saldo cash/rekening feature set. Owner login OK, sidebar shows both 'Saldo & Arus Kas' and 'Mutasi Saldo'. Card 'Saldo Usaha Utama' successfully removed. All requested flows working: (1) Uang Masuk/Keluar Manual add/edit/delete moves saldo correctly; (2) Setor Tunai 100k -> Cash 900k/Bank 2.1M, edit to 150k -> 850k/2.15M, delete -> back to 1M/2M; (3) Mutasi Saldo page renders running balance rows with correct filter behavior (all/cash/bank); (4) OPEX add 30k cash -> cash 970k, edit to 45k transfer -> cash back to 1M & bank 1.955M, delete -> reversal to 1M/2M; (5) Direct Sale qty=1 cash Rp10k -> cash 1.010M, edit to qty=2 transfer -> cash 1M/bank 2.020M, delete -> back to 1M/2M; (6) PO create + pay 3k cash + edit-pay to 5k + del-pay + delete-po all work with correct testids (edit-pay/del-pay only render when pay.id present, which is correct for new payments). Final balances restored to Cash 1.000.000 / Bank 2.000.000.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Penjualan Langsung header", "issues": ["Deskripsi masih menyebut '... uang masuk ke Saldo Usaha Utama.' padahal card Saldo Usaha Utama sudah dihapus. Ganti ke 'Saldo Cash / Rekening sesuai metode pembayaran.'"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Ubah copy text di DirectSalePage.js: '... uang masuk ke Saldo Usaha Utama' -> '... uang masuk ke Saldo Cash/Rekening sesuai metode'.",
+    "Existing legacy PO payments (yang dibuat sebelum feature edit-pay) tidak punya field pay.id -> tombol edit/hapus tidak muncul pada pembayaran lama. Backend seharusnya melakukan migrasi one-time menambahkan pay.id untuk pembayaran lama, atau UI fallback pakai index. Bukan blocker, tapi mengurangi kegunaan edit/del di data lama."
+  ],
+  "critical_code_review_comments": [
+    "PurchaseOrders.js:222 — edit/del pay buttons hanya render jika pay.id ada. Payment lama tanpa id akan invisible; pertimbangkan migrasi backend supaya semua payment punya id.",
+    "Testid `edit-manual-<ref>` menghasilkan `edit-manual-manual-<uuid>` karena ref sudah berprefix 'manual-'. Sama untuk setor: `edit-setor-setor-<uuid>`. Bekerja normal tapi redundansi nama."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100% dari 8 flow yang diminta"},
+  "test_credentials": "Owner: gagahjayacorp@gmail.com / gudang123",
+  "seed_data_creation": "Selama test: 1 manual out (deleted), 1 setor (deleted), 1 OPEX (deleted), 1 direct sale (deleted), 1 PO TEST_SUPPLIER_PAY + 1 pembayaran (semua di-cleanup). Balance state kembali ke Cash 1.000.000 / Bank 2.000.000.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Balance tetap Cash 1M / Bank 2M. PO lama 'fsnakl' (id 082ad808-...) memiliki 2 payment tanpa pay.id sehingga tombol edit/del tidak muncul untuk pembayaran itu.",
+  "rca of the issue": "Tidak ada bug fungsional. Hanya copy text 'Saldo Usaha Utama' di DirectSalePage header yang belum dibersihkan setelah card dihapus dari FinancePage."
+}

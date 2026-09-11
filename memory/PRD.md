@@ -305,3 +305,18 @@ Tools monitoring pergerakan barang untuk usaha kecil: 1 gudang utama + 5 cabang.
 - P1: Import massal SKU via Excel/CSV (130+ produk).
 - P2: Export laporan profit (PDF/Excel), grafik tren omzet.
 - P2: Harga modal (HPP) untuk profit kotor akurat; multi-warehouse.
+
+---
+
+## CHANGELOG — 2026-06 (Audit & Perbaikan Menyeluruh Logika Saldo)
+Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat dibuat/diedit/dihapus (delete = reversal via clear_balance_moves + re-add).
+- Closing: hanya Total Cash → Cash, Total QRIS → Rekening (operasional & diskon TIDAK memotong saldo). Validasi anti-duplikat diperketat per (cabang+tanggal, non-synthetic). Endpoint `POST /api/admin/cleanup-duplicate-closings` (hapus duplikat, simpan terbaru).
+- OPEX: `PUT /api/opex/{id}` (edit + reversal saldo). Delete sudah reversal.
+- Penjualan Langsung: `PUT /api/direct-sales/{id}` (edit + reversal stok gudang & saldo).
+- PO DP/Pelunasan: tiap payment punya `id` + `kind` (DP PO/Pelunasan PO), ref saldo `po-pay-{id}`. `PUT/DELETE /api/purchase-orders/{pid}/pay/{payId}`. Migrasi startup backfill id untuk payment lama (aman: hanya bila 0 legacy move atau jumlah move == jumlah payment).
+- Setor Tunai: `GET/PUT/DELETE /api/finance/setor-tunai[/{ref}]` (atomic 2 akun).
+- Uang Masuk/Keluar Manual: `GET/POST/PUT/DELETE /api/finance/manual-moves` (kategori "Uang Masuk/Keluar Manual"), menggerakkan Saldo Cash/Rekening.
+- Card "Saldo Usaha Utama" DIHAPUS dari halaman Keuangan (Saldo & Arus Kas).
+- Halaman baru "Mutasi Saldo" (`GET /api/finance/mutasi`): filter akun (cash/bank/all) + rentang tanggal, kolom Waktu/Akun/Jenis/Keterangan/Nominal/Saldo-Setelahnya, urut terbaru→terlama, running balance per akun dari saldo awal.
+- Verifikasi: 32 assertion curl backend PASS; testing_agent frontend 8 flow 100% PASS (iteration_28.json).
+- Frontend: FinancePage.js (rewrite), MutasiSaldo.js (baru), OpexPage.js, DirectSalePage.js, PurchaseOrders.js, Layout.js (menu Mutasi Saldo), App.js (route /mutasi).

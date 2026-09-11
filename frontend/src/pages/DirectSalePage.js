@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, rp } from "@/components/ui-kit";
-import { Plus, Trash, ShoppingBag, CaretDown } from "@phosphor-icons/react";
+import { Plus, Trash, ShoppingBag, CaretDown, PencilSimple } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
@@ -21,12 +21,17 @@ export default function DirectSalePage() {
   const [payMethod, setPayMethod] = useState("cash");
   const [expanded, setExpanded] = useState({});
   const [saving, setSaving] = useState(false);
+  const [editId, setEditId] = useState(null);
 
   const load = () => api.get("/direct-sales", { params: { month } }).then((r) => setList(r.data));
   useEffect(() => { load(); }, [month]);
   useEffect(() => { api.get("/products").then((r) => setProducts(r.data)); }, []);
 
-  const openNew = () => { setQty({}); setNote(""); setDiscount(""); setPayMethod("cash"); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
+  const openNew = () => { setEditId(null); setQty({}); setNote(""); setDiscount(""); setPayMethod("cash"); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
+  const openEdit = (s) => {
+    const q = {}; s.items.forEach((it) => { q[it.product_id] = String(it.qty); });
+    setEditId(s.id); setQty(q); setNote(s.note || ""); setDiscount(s.discount ? String(Math.round(s.discount)) : ""); setPayMethod(s.payment_method || "cash"); setDate(s.date || new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true);
+  };
   const subtotal = Object.entries(qty).reduce((a, [id, v]) => {
     const p = products.find((x) => x.id === id);
     return a + (Number(v) || 0) * (p?.price || 0);
@@ -38,8 +43,9 @@ export default function DirectSalePage() {
     if (items.length === 0) return toast.error("Isi minimal 1 barang dengan qty");
     setSaving(true);
     try {
-      await api.post("/direct-sales", { date, note, discount: Number(discount) || 0, payment_method: payMethod, items });
-      toast.success(payMethod === "transfer" ? "Penjualan dicatat, masuk ke saldo Rekening" : "Penjualan dicatat, masuk ke saldo Cash");
+      const payload = { date, note, discount: Number(discount) || 0, payment_method: payMethod, items };
+      if (editId) { await api.put(`/direct-sales/${editId}`, payload); toast.success("Penjualan diperbarui & saldo/stok disesuaikan"); }
+      else { await api.post("/direct-sales", payload); toast.success(payMethod === "transfer" ? "Penjualan dicatat, masuk ke saldo Rekening" : "Penjualan dicatat, masuk ke saldo Cash"); }
       setOpen(false); load();
     } catch (e) { toast.error(apiErr(e)); } finally { setSaving(false); }
   };
@@ -57,7 +63,7 @@ export default function DirectSalePage() {
 
   return (
     <div>
-      <PageHeader title="Penjualan Langsung Gudang" subtitle="Catat penjualan barang langsung dari gudang pusat. Stok gudang otomatis berkurang & uang masuk ke Saldo Usaha Utama." action={
+      <PageHeader title="Penjualan Langsung Gudang" subtitle="Catat penjualan barang langsung dari gudang pusat. Stok gudang otomatis berkurang & uang masuk ke Saldo Cash/Rekening sesuai metode pembayaran." action={
         <button data-testid="new-direct-sale-btn" onClick={openNew} className="h-10 px-4 rounded-md bg-primary text-white font-semibold flex items-center gap-2 hover:bg-[hsl(352,72%,38%)] transition-colors"><Plus size={18} weight="bold" /> Penjualan Baru</button>
       } />
 
@@ -75,6 +81,7 @@ export default function DirectSalePage() {
                 <div className="font-semibold">{rp(s.total)} <span className="text-xs text-muted-foreground font-normal">• {s.items.length} barang • {s.date}{s.discount ? ` • diskon ${rp(s.discount)}` : ""} • oleh {s.created_by}{s.note ? ` • "${s.note}"` : ""}</span></div>
               </div>
               <button onClick={() => setExpanded({ ...expanded, [s.id]: !expanded[s.id] })} className="text-sm text-primary font-semibold flex items-center gap-1" data-testid={`toggle-direct-sale-${s.id}`}>Detail <CaretDown size={14} className={expanded[s.id] ? "rotate-180 transition-transform" : "transition-transform"} /></button>
+              {isOwner && <button data-testid={`edit-direct-sale-${s.id}`} onClick={() => openEdit(s)} className="text-slate-500 hover:bg-slate-100 rounded p-1.5"><PencilSimple size={16} /></button>}
               {isOwner && <button data-testid={`del-direct-sale-${s.id}`} onClick={() => del(s)} className="text-red-600 hover:bg-red-50 rounded p-1.5"><Trash size={16} /></button>}
             </div>
             {expanded[s.id] && (
@@ -95,7 +102,7 @@ export default function DirectSalePage() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)]">
-          <DialogHeader><DialogTitle>Penjualan Langsung Baru</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editId ? "Edit Penjualan Langsung" : "Penjualan Langsung Baru"}</DialogTitle></DialogHeader>
           <div className="grid sm:grid-cols-3 gap-3">
             <div><label className="text-sm font-medium">Tanggal</label><input data-testid="direct-sale-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Diskon (Rp)</label><input data-testid="direct-sale-discount" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
@@ -125,7 +132,7 @@ export default function DirectSalePage() {
             ))}
           </div>
           <div className="bg-slate-50 rounded-md px-3 py-2 text-sm text-right" data-testid="direct-sale-total">Subtotal {rp(subtotal)}{Number(discount) > 0 ? ` − Diskon ${rp(Number(discount))}` : ""} = <b className="text-green-700">{rp(total)}</b></div>
-          <DialogFooter><button data-testid="submit-direct-sale-btn" onClick={submit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan Penjualan"}</button></DialogFooter>
+          <DialogFooter><button data-testid="submit-direct-sale-btn" onClick={submit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : (editId ? "Simpan Perubahan" : "Simpan Penjualan")}</button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

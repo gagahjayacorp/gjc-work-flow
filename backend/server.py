@@ -552,7 +552,7 @@ def dedup_closings(docs: list) -> list:
     for c in docs:
         if c.get("synthetic"):
             continue
-        key = (c.get("branch_id"), c.get("date"), c.get("created_by_id") or c.get("created_by"))
+        key = (c.get("branch_id"), c.get("date"))
         prev = seen.get(key)
         if prev is None or (c.get("edited_at") or c.get("created_at") or "") >= (prev.get("edited_at") or prev.get("created_at") or ""):
             seen[key] = c
@@ -1006,9 +1006,9 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     require_staff(user)
     d = body.date or today_str()
     branch_id = user["branch_id"]
-    dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
+    dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "synthetic": {"$ne": True}})
     if dup:
-        raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk hari ini")
+        raise HTTPException(status_code=400, detail="Closing untuk cabang ini pada tanggal tersebut sudah ada. Tidak boleh duplikat.")
     now = now_iso()
     opening_map, refilled, restocked = await closing_basis(branch_id, now)
     prods = await product_map()
@@ -1064,7 +1064,7 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
 async def my_closing_status(date: Optional[str] = None, user: dict = Depends(get_current_user)):
     require_staff(user)
     d = date or today_str()
-    dup = await db.closings.find_one({"branch_id": user["branch_id"], "date": d, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
+    dup = await db.closings.find_one({"branch_id": user["branch_id"], "date": d, "synthetic": {"$ne": True}})
     return {"done": bool(dup), "date": d}
 
 @api.put("/closings/{cid}")
@@ -1177,6 +1177,41 @@ async def list_direct_sales(month: Optional[str] = None, start: Optional[str] = 
     elif month:
         q["date"] = {"$regex": f"^{month}"}
     return await db.direct_sales.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+
+@api.put("/direct-sales/{sid}")
+async def update_direct_sale(sid: str, body: DirectSaleBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    s = await db.direct_sales.find_one({"id": sid})
+    if not s:
+        raise HTTPException(status_code=404, detail="Penjualan tidak ditemukan")
+    prods = await product_map()
+    new_items = []
+    total = 0.0
+    for i in body.items:
+        if i.qty and i.qty > 0:
+            p = prods.get(i.product_id, {})
+            price = i.price if i.price is not None else p.get("price", 0)
+            sub = price * i.qty
+            new_items.append({"product_id": i.product_id, "name": p.get("name", "?"), "qty": i.qty, "price": price, "subtotal": sub})
+            total += sub
+    if not new_items:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
+    for it in s.get("items", []):
+        await adjust_warehouse(it["product_id"], it.get("qty", 0))
+    for it in new_items:
+        await adjust_warehouse(it["product_id"], -it["qty"])
+    new_items.sort(key=lambda x: (x["name"] or "").lower())
+    discount = body.discount or 0
+    subtotal = total
+    total = max(0.0, subtotal - discount)
+    upd = {"date": body.date or s.get("date"), "note": body.note or "", "items": new_items,
+           "subtotal": subtotal, "discount": discount, "total": total,
+           "payment_method": body.payment_method or "cash", "edited_by": user["name"], "edited_at": now_iso()}
+    await db.direct_sales.update_one({"id": sid}, {"$set": upd})
+    await clear_balance_moves(sid)
+    acct = "bank" if (body.payment_method == "transfer") else "cash"
+    await add_balance_move(sid, acct, "in", total, upd["date"], "Penjualan Langsung", body.note or "")
+    return await db.direct_sales.find_one({"id": sid}, {"_id": 0})
 
 @api.delete("/direct-sales/{sid}")
 async def delete_direct_sale(sid: str, user: dict = Depends(get_current_user)):
@@ -1401,6 +1436,27 @@ async def list_opex(month: Optional[str] = None, start: Optional[str] = None, en
         q = {"start_date": {"$lte": me}, "end_date": {"$gte": ms}}
     return await db.opex.find(q, {"_id": 0}).sort("start_date", -1).to_list(2000)
 
+@api.put("/opex/{oid}")
+async def update_opex(oid: str, body: OpexBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    o = await db.opex.find_one({"id": oid})
+    if not o:
+        raise HTTPException(status_code=404, detail="OPEX tidak ditemukan")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    sd = body.start_date or body.date or o.get("start_date") or today_str()
+    ed = body.end_date or end_of_month(sd)
+    if ed < sd:
+        raise HTTPException(status_code=400, detail="Tanggal selesai tidak boleh sebelum tanggal mulai")
+    upd = {"date": sd, "start_date": sd, "end_date": ed, "description": body.description, "amount": body.amount,
+           "target": body.target or "head_office", "target_name": body.target_name or "Head Office",
+           "payment_method": body.payment_method or "cash", "edited_by": user["name"], "edited_at": now_iso()}
+    await db.opex.update_one({"id": oid}, {"$set": upd})
+    await clear_balance_moves(oid)
+    acct = "bank" if (body.payment_method == "transfer") else "cash"
+    await add_balance_move(oid, acct, "out", body.amount, sd, "OPEX", body.description)
+    return await db.opex.find_one({"id": oid}, {"_id": 0})
+
 @api.delete("/opex/{oid}")
 async def delete_opex(oid: str, user: dict = Depends(get_current_user)):
     require_owner(user)
@@ -1495,6 +1551,13 @@ class SetorTunaiBody(BaseModel):
     date: Optional[str] = None
     amount: float
     note: Optional[str] = ""
+
+class ManualMoveBody(BaseModel):
+    account: str  # "cash" | "bank"
+    direction: str  # "in" | "out"
+    amount: float
+    date: Optional[str] = None
+    description: Optional[str] = ""
 
 async def get_opening_balance() -> float:
     s = await db.settings.find_one({"key": "finance"})
@@ -1745,6 +1808,11 @@ class POPayBody(BaseModel):
     payment_method: Optional[str] = "cash"
     date: Optional[str] = None
 
+class POPayEditBody(BaseModel):
+    amount: float
+    payment_method: Optional[str] = "cash"
+    date: Optional[str] = None
+
 def _po_value(items):
     tot = 0.0
     for it in items:
@@ -1914,13 +1982,57 @@ async def pay_purchase_order(pid: str, body: POPayBody, user: dict = Depends(get
         raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
     d = body.date or today_str()
     payments = po.get("payments", [])
-    payments.append({"date": d, "amount": body.amount, "method": body.payment_method or "cash"})
+    pay_id = str(uuid.uuid4())
+    kind = "DP PO" if (po.get("paid_amount", 0) or 0) <= 0.001 else "Pelunasan PO"
+    payments.append({"id": pay_id, "date": d, "amount": body.amount, "method": body.payment_method or "cash", "kind": kind})
     paid = (po.get("paid_amount", 0) or 0) + body.amount
     po["payments"] = payments; po["paid_amount"] = paid
     _po_recompute(po)
     await db.purchase_orders.update_one({"id": pid}, {"$set": {"payments": payments, "paid_amount": paid, "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"]}})
     acct = "bank" if body.payment_method == "transfer" else "cash"
-    await add_balance_move(pid, acct, "out", body.amount, d, "Pembelian Supplier", po.get("supplier", ""))
+    await add_balance_move(f"po-pay-{pay_id}", acct, "out", body.amount, d, kind, po.get("supplier", ""))
+    return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
+
+@api.put("/purchase-orders/{pid}/pay/{pay_id}")
+async def edit_po_payment(pid: str, pay_id: str, body: POPayEditBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    payments = po.get("payments", [])
+    target = next((p for p in payments if p.get("id") == pay_id), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Pembayaran tidak ditemukan")
+    target["amount"] = body.amount
+    target["method"] = body.payment_method or "cash"
+    if body.date:
+        target["date"] = body.date
+    paid = sum(p.get("amount", 0) for p in payments)
+    po["payments"] = payments; po["paid_amount"] = paid
+    _po_recompute(po)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"payments": payments, "paid_amount": paid, "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"]}})
+    await clear_balance_moves(f"po-pay-{pay_id}")
+    acct = "bank" if target["method"] == "transfer" else "cash"
+    await add_balance_move(f"po-pay-{pay_id}", acct, "out", body.amount, target.get("date") or today_str(), target.get("kind", "Pembayaran PO"), po.get("supplier", ""))
+    return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
+
+@api.delete("/purchase-orders/{pid}/pay/{pay_id}")
+async def delete_po_payment(pid: str, pay_id: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    po = await db.purchase_orders.find_one({"id": pid})
+    if not po:
+        raise HTTPException(status_code=404, detail="PO tidak ditemukan")
+    payments = po.get("payments", [])
+    new_payments = [p for p in payments if p.get("id") != pay_id]
+    if len(new_payments) == len(payments):
+        raise HTTPException(status_code=404, detail="Pembayaran tidak ditemukan")
+    paid = sum(p.get("amount", 0) for p in new_payments)
+    po["payments"] = new_payments; po["paid_amount"] = paid
+    _po_recompute(po)
+    await db.purchase_orders.update_one({"id": pid}, {"$set": {"payments": new_payments, "paid_amount": paid, "total_value": po["total_value"], "remaining": po["remaining"], "payment_status": po["payment_status"]}})
+    await clear_balance_moves(f"po-pay-{pay_id}")
     return await db.purchase_orders.find_one({"id": pid}, {"_id": 0})
 
 @api.post("/purchase-orders/{pid}/close")
@@ -1939,6 +2051,9 @@ async def delete_purchase_order(pid: str, user: dict = Depends(get_current_user)
         rq = it.get("received_qty", 0) or 0
         if rq > 0:
             await adjust_warehouse(it["product_id"], -round(rq * SLOP_PER))
+    for pay in po.get("payments", []):
+        if pay.get("id"):
+            await clear_balance_moves(f"po-pay-{pay['id']}")
     await db.purchase_orders.delete_one({"id": pid})
     await clear_balance_moves(pid)
     return {"ok": True}
@@ -1999,6 +2114,133 @@ async def setor_tunai(body: SetorTunaiBody, user: dict = Depends(get_current_use
 async def list_balance_moves(limit: int = 50, user: dict = Depends(get_current_user)):
     require_owner(user)
     return await db.balance_moves.find({}, {"_id": 0}).sort("created_at", -1).to_list(limit)
+
+@api.get("/finance/setor-tunai")
+async def list_setor_tunai(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    moves = await db.balance_moves.find({"category": "Setor Tunai"}, {"_id": 0}).sort("created_at", -1).to_list(4000)
+    grouped = {}
+    for m in moves:
+        if m["ref"] not in grouped:
+            grouped[m["ref"]] = {"id": m["ref"], "date": m.get("date"), "amount": m.get("amount"),
+                                 "note": m.get("description", ""), "created_at": m.get("created_at")}
+    return list(grouped.values())
+
+@api.put("/finance/setor-tunai/{ref}")
+async def edit_setor_tunai(ref: str, body: SetorTunaiBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    if not await db.balance_moves.count_documents({"ref": ref, "category": "Setor Tunai"}):
+        raise HTTPException(status_code=404, detail="Setor tunai tidak ditemukan")
+    d = body.date or today_str()
+    await clear_balance_moves(ref)
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": ref, "account": "cash",
+        "direction": "out", "amount": float(body.amount), "date": d, "category": "Setor Tunai",
+        "description": body.note or "", "created_at": now_iso()})
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": ref, "account": "bank",
+        "direction": "in", "amount": float(body.amount), "date": d, "category": "Setor Tunai",
+        "description": body.note or "", "created_at": now_iso()})
+    return {"ok": True}
+
+@api.delete("/finance/setor-tunai/{ref}")
+async def delete_setor_tunai(ref: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await clear_balance_moves(ref)
+    return {"ok": True}
+
+@api.get("/finance/manual-moves")
+async def list_manual_moves(month: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    q = {"category": {"$in": ["Uang Masuk Manual", "Uang Keluar Manual"]}}
+    if month:
+        q["date"] = {"$regex": f"^{month}"}
+    return await db.balance_moves.find(q, {"_id": 0}).sort("created_at", -1).to_list(4000)
+
+@api.post("/finance/manual-moves")
+async def create_manual_move(body: ManualMoveBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    if body.account not in ("cash", "bank"):
+        raise HTTPException(status_code=400, detail="Akun tidak valid")
+    if body.direction not in ("in", "out"):
+        raise HTTPException(status_code=400, detail="Tipe tidak valid")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    if not await balance_activated():
+        raise HTTPException(status_code=400, detail="Aktifkan pelacakan saldo terlebih dahulu")
+    ref = f"manual-{uuid.uuid4()}"
+    cat = "Uang Masuk Manual" if body.direction == "in" else "Uang Keluar Manual"
+    d = body.date or today_str()
+    await db.balance_moves.insert_one({"id": str(uuid.uuid4()), "ref": ref, "account": body.account,
+        "direction": body.direction, "amount": float(body.amount), "date": d, "category": cat,
+        "description": body.description or "", "created_at": now_iso()})
+    return {"ok": True, "ref": ref}
+
+@api.put("/finance/manual-moves/{ref}")
+async def update_manual_move(ref: str, body: ManualMoveBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    m = await db.balance_moves.find_one({"ref": ref})
+    if not m:
+        raise HTTPException(status_code=404, detail="Catatan tidak ditemukan")
+    if body.account not in ("cash", "bank") or body.direction not in ("in", "out"):
+        raise HTTPException(status_code=400, detail="Data tidak valid")
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal harus lebih dari 0")
+    cat = "Uang Masuk Manual" if body.direction == "in" else "Uang Keluar Manual"
+    await db.balance_moves.update_one({"ref": ref}, {"$set": {"account": body.account, "direction": body.direction,
+        "amount": float(body.amount), "date": body.date or m.get("date"), "category": cat, "description": body.description or ""}})
+    return {"ok": True}
+
+@api.delete("/finance/manual-moves/{ref}")
+async def delete_manual_move(ref: str, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    await clear_balance_moves(ref)
+    return {"ok": True}
+
+@api.get("/finance/mutasi")
+async def balance_mutasi(account: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    s = await db.settings.find_one({"key": "balance"}) or {}
+    cash_open = float(s.get("cash_opening", 0.0))
+    bank_open = float(s.get("bank_opening", 0.0))
+    moves = await db.balance_moves.find({}, {"_id": 0}).to_list(100000)
+    moves.sort(key=lambda m: (m.get("date") or "", m.get("created_at") or ""))
+    run = {"cash": cash_open, "bank": bank_open}
+    for m in moves:
+        acct = m.get("account")
+        delta = m.get("amount", 0) if m.get("direction") == "in" else -m.get("amount", 0)
+        run[acct] = run.get(acct, 0) + delta
+        m["balance_after"] = run[acct]
+    out = moves
+    if account in ("cash", "bank"):
+        out = [m for m in out if m.get("account") == account]
+    if start:
+        out = [m for m in out if (m.get("date") or "") >= start]
+    if end:
+        out = [m for m in out if (m.get("date") or "") <= end]
+    out.sort(key=lambda m: (m.get("date") or "", m.get("created_at") or ""), reverse=True)
+    return {"moves": out, "cash_opening": cash_open, "bank_opening": bank_open,
+            "activated": bool(s.get("activated"))}
+
+@api.post("/admin/cleanup-duplicate-closings")
+async def cleanup_duplicate_closings(user: dict = Depends(get_current_user)):
+    require_owner(user)
+    docs = await db.closings.find({}).to_list(100000)
+    groups = {}
+    for c in docs:
+        if c.get("synthetic"):
+            continue
+        groups.setdefault((c.get("branch_id"), c.get("date")), []).append(c)
+    removed = 0
+    for arr in groups.values():
+        if len(arr) <= 1:
+            continue
+        arr.sort(key=lambda c: (c.get("edited_at") or c.get("created_at") or ""), reverse=True)
+        for c in arr[1:]:
+            await db.closings.delete_one({"id": c["id"]})
+            await clear_balance_moves(c["id"])
+            removed += 1
+    return {"ok": True, "removed": removed}
 
 @api.post("/admin/reset-data")
 async def reset_data(user: dict = Depends(get_current_user)):
@@ -2064,6 +2306,26 @@ async def seed():
         await db.opex.update_one({"_id": o["_id"]}, {"$set": {"start_date": sd, "end_date": end_of_month(sd)}})
     # migrate legacy OPEX target: default Head Office
     await db.opex.update_many({"target": {"$exists": False}}, {"$set": {"target": "head_office", "target_name": "Head Office"}})
+
+    # backfill payment id + kind for legacy PO payments so they can be edited/deleted.
+    # Only assign ids when it stays SAFE for balance integrity:
+    #  - no legacy balance moves under ref=po.id (nothing to re-point), or
+    #  - move count matches payment count (re-point each move to its own per-payment ref).
+    async for po in db.purchase_orders.find({"payments": {"$exists": True, "$ne": []}}):
+        payments = po.get("payments", [])
+        if all(p.get("id") for p in payments):
+            continue
+        legacy_moves = await db.balance_moves.find({"ref": po["id"]}).sort("created_at", 1).to_list(1000)
+        if len(legacy_moves) == 0 or len(legacy_moves) == len(payments):
+            for idx, p in enumerate(payments):
+                if not p.get("id"):
+                    p["id"] = str(uuid.uuid4())
+                if not p.get("kind"):
+                    p["kind"] = "DP PO" if idx == 0 else "Pelunasan PO"
+            if len(legacy_moves) == len(payments):
+                for mv, p in zip(legacy_moves, payments):
+                    await db.balance_moves.update_one({"id": mv["id"]}, {"$set": {"ref": f"po-pay-{p['id']}", "category": p.get("kind", "Pembayaran PO")}})
+            await db.purchase_orders.update_one({"id": po["id"]}, {"$set": {"payments": payments}})
 
 @app.on_event("startup")
 async def on_startup():
