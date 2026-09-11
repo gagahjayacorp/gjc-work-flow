@@ -552,7 +552,7 @@ def dedup_closings(docs: list) -> list:
     for c in docs:
         if c.get("synthetic"):
             continue
-        key = (c.get("branch_id"), c.get("date"))
+        key = (c.get("branch_id"), c.get("date"), c.get("created_by_id") or c.get("created_by"))
         prev = seen.get(key)
         if prev is None or (c.get("edited_at") or c.get("created_at") or "") >= (prev.get("edited_at") or prev.get("created_at") or ""):
             seen[key] = c
@@ -1006,9 +1006,9 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     require_staff(user)
     d = body.date or today_str()
     branch_id = user["branch_id"]
-    dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "synthetic": {"$ne": True}})
+    dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "synthetic": {"$ne": True}, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
     if dup:
-        raise HTTPException(status_code=400, detail="Closing untuk cabang ini pada tanggal tersebut sudah ada. Tidak boleh duplikat.")
+        raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk cabang ini pada tanggal tersebut")
     now = now_iso()
     opening_map, refilled, restocked = await closing_basis(branch_id, now)
     prods = await product_map()
@@ -1064,7 +1064,7 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
 async def my_closing_status(date: Optional[str] = None, user: dict = Depends(get_current_user)):
     require_staff(user)
     d = date or today_str()
-    dup = await db.closings.find_one({"branch_id": user["branch_id"], "date": d, "synthetic": {"$ne": True}})
+    dup = await db.closings.find_one({"branch_id": user["branch_id"], "date": d, "synthetic": {"$ne": True}, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
     return {"done": bool(dup), "date": d}
 
 @api.put("/closings/{cid}")
@@ -2233,7 +2233,7 @@ async def cleanup_duplicate_closings(user: dict = Depends(get_current_user)):
     for c in docs:
         if c.get("synthetic"):
             continue
-        groups.setdefault((c.get("branch_id"), c.get("date")), []).append(c)
+        groups.setdefault((c.get("branch_id"), c.get("date"), c.get("created_by_id") or c.get("created_by")), []).append(c)
     removed = 0
     for arr in groups.values():
         if len(arr) <= 1:
