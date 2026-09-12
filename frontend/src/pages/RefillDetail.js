@@ -75,7 +75,7 @@ export default function RefillDetail() {
       <p className="text-sm text-muted-foreground mb-6">Diajukan oleh {r.created_by} • {new Date(r.created_at).toLocaleString("id-ID")}{r.note ? ` • "${r.note}"` : ""}</p>
 
       <div className="bg-white border border-border rounded-md mb-6 overflow-hidden">
-        <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Produk</span><span className="w-24 text-right">{editable ? (adminCanShip ? "Qty Kirim" : "Qty Diterima") : (showReceived ? "Diterima" : "Diminta")}</span></div>
+        <div className="flex items-center gap-2 px-4 py-3 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider font-semibold"><span className="flex-1">Produk</span><span className="w-24 text-right">{editable ? (adminCanShip ? "Qty Kirim" : "Qty Diterima") : (showReceived ? "Diterima" : (showShipped ? "Dikirim" : "Diminta"))}</span></div>
         {[...r.items].sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((it) => (
           <div key={it.product_id} className="flex items-center gap-2 px-4 py-2.5 border-t border-border">
             <div className="flex-1 min-w-0">
@@ -85,7 +85,7 @@ export default function RefillDetail() {
             {editable ? (
               <input data-testid={`qty-input-${it.product_id}`} type="number" min="0" value={vals[it.product_id] ?? ""} onChange={(e) => setVals({ ...vals, [it.product_id]: e.target.value })} className="w-24 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
             ) : (
-              <div className={`w-24 shrink-0 text-right font-head font-bold tabular-nums ${showReceived && it.received_qty != null && it.received_qty !== it.shipped_qty ? "text-orange-600" : ""}`}>{showReceived ? (it.received_qty ?? "-") : it.requested_qty}</div>
+              <div className={`w-24 shrink-0 text-right font-head font-bold tabular-nums ${showReceived && it.received_qty != null && it.received_qty !== it.shipped_qty ? "text-orange-600" : ""}`}>{showReceived && it.received_qty != null ? it.received_qty : (showShipped && it.shipped_qty != null ? it.shipped_qty : it.requested_qty)}</div>
             )}
           </div>
         ))}

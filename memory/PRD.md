@@ -343,3 +343,6 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Fix4 set_initial_stock: guard — jika ada refill/restok completed diterima setelah closing operasional (non-synthetic) terakhir, kembalikan 409 minta konfirmasi; SetInitialStock.js retry dengan confirm=true via window.confirm. Guard dijalankan sebelum menimpa stok.
 - Fix5: perilaku window dipertahankan (opsi 5a) — synthetic set-stok-awal tetap jadi acuan opening & batas window. Diverifikasi konsisten.
 - Verifikasi: skrip backend PASS + testing_agent iteration_29.json 100% (4 fix + regresi). Belum di-deploy.
+
+## CHANGELOG — 2026-06 (Fix tampilan qty RefillDetail pasca Kirim Barang)
+- RefillDetail.js: kolom read-only qty & label header kini mencerminkan shipped_qty saat status shipped (bukan reset ke requested_qty). Prioritas: received_qty (disputed/completed) → shipped_qty (shipped/disputed/completed) → requested_qty. Berlaku juga setelah Adjust & Kirim Ulang. RestokDetail sudah benar (tidak diubah). Diverifikasi via screenshot Owner (status shipped menampilkan Dikirim=2, bukan Diminta=5).
