@@ -2365,9 +2365,12 @@ async def seed():
             await db.users.update_one({"email": email}, {"$set": update})
 
     await ensure_user(os.environ["ADMIN_EMAIL"].lower(), os.environ["ADMIN_PASSWORD"], "Owner", "owner")
-    await ensure_user("gudang@gagahjaya.com", "gudang123", "Admin Gudang", "warehouse_admin")
-    for i in range(1, 6):
-        await ensure_user(f"cabang{i}@gagahjaya.com", "cabang123", f"Staff Cabang {i}", "branch_staff", f"branch-{i}", f"Cabang {i}")
+
+    # One-time purge of legacy dummy accounts. These are NEVER recreated on republish.
+    dummy_emails = ["gudang@gagahjaya.com"] + [f"cabang{i}@gagahjaya.com" for i in range(1, 6)]
+    if not await db.settings.find_one({"key": "dummy_users_purged"}):
+        await db.users.delete_many({"email": {"$in": dummy_emails}})
+        await db.settings.update_one({"key": "dummy_users_purged"}, {"$set": {"value": True, "at": now_iso()}}, upsert=True)
 
     # migrate legacy OPEX to period allocation: start_date = tanggal input, end_date = akhir bulan
     async for o in db.opex.find({"start_date": {"$exists": False}}):
