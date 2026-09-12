@@ -66,6 +66,11 @@ export default function AuditReport() {
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold text-lg">{c.branch_name}</div>
                   <div className="text-xs text-muted-foreground mt-0.5">{c.items.length} SKU • oleh {c.created_by}{c.edited_by ? ` • dikoreksi ${c.edited_by}` : ""}</div>
+                  {(c.discrepancy_items || c.items.filter((it) => (it.sold || 0) < 0).length) > 0 && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-red-50 border border-red-200 text-red-700 px-2.5 py-1 text-xs font-semibold" data-testid={`audit-discrepancy-${c.id}`}>
+                      <Scales size={13} weight="bold" /> {c.discrepancy_items || c.items.filter((it) => (it.sold || 0) < 0).length} item selisih (terjual negatif) — perlu ditinjau
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm">
                     <span>Terjual <b>{c.total_sold}</b></span>
                     <span>Omzet <b>{rp(c.total_omzet)}</b></span>
@@ -100,7 +105,7 @@ export default function AuditReport() {
                   {soldItems.length === 0 && <div className="px-4 py-4 text-sm text-muted-foreground">Tidak ada barang terjual.</div>}
                   {soldItems.map((it) => (
                     <div key={it.product_id} className="flex items-center gap-2 px-4 py-2 border-t border-border text-sm">
-                      <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.restocked || 0} · {it.refilled} · {it.closing}</div></div>
+                      <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}{it.sold < 0 && <span className="ml-2 inline-flex items-center rounded bg-red-100 text-red-700 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide" data-testid={`item-discrepancy-${it.product_id}`}>Selisih {Math.abs(it.sold)}</span>}</div><div className="text-xs text-muted-foreground">{it.opening} · {it.restocked || 0} · {it.refilled} · {it.closing}</div></div>
                       <div className={`w-16 text-right tabular-nums font-bold ${it.sold < 0 ? "text-red-600" : "text-green-700"}`}>{it.sold}</div>
                       <div className="w-24 text-right tabular-nums">{rp(it.omzet)}</div>
                     </div>

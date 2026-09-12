@@ -29,11 +29,26 @@ export default function SetInitialStock() {
 
   const targetLabel = target === "warehouse" ? "Gudang Pusat" : (branches.find((b) => b.id === target)?.name || "Cabang");
 
+  const postSetInitial = async (items) => {
+    try {
+      return await api.post("/stock/set-initial", { target, items });
+    } catch (e) {
+      if (e?.response?.status === 409) {
+        if (window.confirm(e.response.data.detail)) {
+          return await api.post("/stock/set-initial", { target, items, confirm: true });
+        }
+        return null;
+      }
+      throw e;
+    }
+  };
+
   const saveManual = async () => {
     setSaving(true);
     try {
       const items = rows.map((r) => ({ product_id: r.product_id, qty: Number(qty[r.product_id]) || 0 }));
-      const res = await api.post("/stock/set-initial", { target, items });
+      const res = await postSetInitial(items);
+      if (!res) return;
       toast.success(`Stok awal ${targetLabel} tersimpan (${res.data.updated} SKU)`);
       loadStock();
     } catch (e) { toast.error(e?.response?.data?.detail || "Gagal menyimpan"); } finally { setSaving(false); }
@@ -63,7 +78,8 @@ export default function SetInitialStock() {
     setSaving(true);
     try {
       const items = parsed.matched.map((m) => ({ product_id: m.product_id, qty: m.qty }));
-      const res = await api.post("/stock/set-initial", { target, items });
+      const res = await postSetInitial(items);
+      if (!res) return;
       toast.success(`Stok awal ${targetLabel} tersimpan dari Excel (${res.data.updated} SKU)`);
       loadStock();
     } catch (e) { toast.error(e?.response?.data?.detail || "Gagal menyimpan"); } finally { setSaving(false); }

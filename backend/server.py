@@ -515,6 +515,7 @@ class SetStockItem(BaseModel):
 class SetInitialStockBody(BaseModel):
     target: str  # "warehouse" atau branch_id
     items: List[SetStockItem]
+    confirm: bool = False
 
 @api.post("/stock/set-initial")
 async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_current_user)):
@@ -528,6 +529,23 @@ async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_
         br = await db.branches.find_one({"id": body.target})
         if not br:
             raise HTTPException(status_code=404, detail="Cabang tidak ditemukan")
+        # Guard: peringatkan bila ada refill/restok completed diterima SETELAH closing operasional terakhir
+        if not body.confirm:
+            last_op = await db.closings.find_one({"branch_id": body.target, "synthetic": {"$ne": True}}, sort=[("created_at", -1)])
+            boundary = last_op.get("created_at") if last_op else None
+
+            def _after(ts):
+                return bool(ts) and (boundary is None or ts > boundary)
+
+            cnt = 0
+            async for r in db.refills.find({"branch_id": body.target, "status": "completed"}):
+                if _after(r.get("completed_at")):
+                    cnt += 1
+            async for r in db.restocks.find({"branch_id": body.target, "status": "completed"}):
+                if _after(r.get("completed_at")):
+                    cnt += 1
+            if cnt > 0:
+                raise HTTPException(status_code=409, detail=f"⚠️ Ada {cnt} refill/restok yang sudah diterima (completed) setelah closing operasional terakhir cabang ini. Jika Anda set stok awal sekarang, pengiriman tersebut TIDAK akan terhitung di closing manapun. Tekan Simpan sekali lagi untuk tetap melanjutkan.")
         for it in body.items:
             await set_branch_stock(body.target, it.product_id, max(0, it.qty))
         prods = await product_map()
@@ -1009,6 +1027,12 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "synthetic": {"$ne": True}, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
     if dup:
         raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk cabang ini pada tanggal tersebut")
+    # Barrier: semua refill/restok cabang harus sudah selesai (completed) atau ditolak (rejected)
+    active_refill = await db.refills.count_documents({"branch_id": branch_id, "status": {"$nin": ["completed", "rejected"]}})
+    active_restock = await db.restocks.count_documents({"branch_id": branch_id, "status": {"$nin": ["completed", "rejected"]}})
+    pending_total = active_refill + active_restock
+    if pending_total > 0:
+        raise HTTPException(status_code=400, detail=f"Masih ada {pending_total} pengiriman (refill/restok) yang belum selesai diproses untuk cabang ini. Konfirmasi terima atau tolak semua pengiriman tersebut sebelum menyimpan closing.")
     now = now_iso()
     opening_map, refilled, restocked = await closing_basis(branch_id, now)
     prods = await product_map()
@@ -1027,12 +1051,14 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         sold = running - ci.closing_qty
         omzet = sold * price
         hpp = sold * cost
-        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "restocked": rst, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp})
+        disc_flag = sold < 0
+        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "restocked": rst, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp, "discrepancy": disc_flag, "discrepancy_qty": abs(sold) if disc_flag else 0})
         total_sold += sold
         total_omzet += omzet
         total_hpp += hpp
         await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
     total_gross = total_omzet - total_hpp
+    discrepancy_items = sum(1 for it in items if it.get("discrepancy"))
     cash = body.total_cash or 0
     qris = body.total_qris or 0
     b25 = body.bundling_25 or 0
@@ -1053,6 +1079,7 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
            "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
+           "discrepancy_items": discrepancy_items,
            "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now}
     await db.closings.insert_one(doc)
     await add_balance_move(doc["id"], "cash", "in", cash, d, "Closing Cabang", user.get("branch_name") or "")
@@ -1090,6 +1117,8 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         it["omzet"] = it["sold"] * price
         it["hpp"] = it["sold"] * cost
         it["gross_profit"] = it["omzet"] - it["hpp"]
+        it["discrepancy"] = it["sold"] < 0
+        it["discrepancy_qty"] = abs(it["sold"]) if it["sold"] < 0 else 0
         # Stok live cabang HANYA diubah bila closing ini adalah closing TERAKHIR cabang.
         # Jika ada closing lebih baru setelahnya, catatan boleh diedit tapi stok live tidak disentuh.
         if is_latest:
@@ -1117,6 +1146,7 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
     selisih = money_in - total_omzet
     upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": total_omzet,
            "total_hpp": total_hpp, "total_gross_profit": total_gross,
+           "discrepancy_items": sum(1 for it in c["items"] if it.get("discrepancy")),
            "total_cash": cash, "total_qris": qris, "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai, "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": net_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
     await db.closings.update_one({"id": cid}, {"$set": upd})

@@ -335,3 +335,11 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - POST /admin/reset-data kini juga menghapus koleksi `purchase_orders` dan `closings_archive` (sebelumnya terlewat). Reset penuh membersihkan semua transaksi + stok, menonaktifkan saldo, mempertahankan master (branches, products, users, settings).
 - Reset harus dijalankan user via tombol "Reset All Data" (Zona Berbahaya) di production — main agent tidak bisa menulis ke production.
 - Deploy diinisiasi (async).
+
+## CHANGELOG — 2026-06 (5 perbaikan logika inventory)
+- Fix1 RefillDetail.js: saat status "disputed", form admin gudang prefill qty dari received_qty (angka yang disesuaikan staff), bukan shipped_qty awal.
+- Fix2 create_closing: barrier — tolak simpan closing bila cabang punya refill (pending/shipped/disputed) atau restok (prepared/shipped/disputed) yang belum completed/rejected. Pesan jelas via toast.
+- Fix3 create_closing & edit_closing: item sold<0 diberi flag discrepancy=true + discrepancy_qty=|sold| (sold tetap disimpan). closing.discrepancy_items = jumlah item selisih. AuditReport tampilkan badge merah + label "Selisih" per item untuk Owner.
+- Fix4 set_initial_stock: guard — jika ada refill/restok completed diterima setelah closing operasional (non-synthetic) terakhir, kembalikan 409 minta konfirmasi; SetInitialStock.js retry dengan confirm=true via window.confirm. Guard dijalankan sebelum menimpa stok.
+- Fix5: perilaku window dipertahankan (opsi 5a) — synthetic set-stok-awal tetap jadi acuan opening & batas window. Diverifikasi konsisten.
+- Verifikasi: skrip backend PASS + testing_agent iteration_29.json 100% (4 fix + regresi). Belum di-deploy.

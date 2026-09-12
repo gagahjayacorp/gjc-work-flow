@@ -19,7 +19,11 @@ export default function RefillDetail() {
     setR(res.data);
     const v = {};
     res.data.items.forEach((it) => {
-      v[it.product_id] = it.shipped_qty != null ? it.shipped_qty : it.requested_qty;
+      if (res.data.status === "disputed") {
+        v[it.product_id] = it.received_qty != null ? it.received_qty : (it.shipped_qty != null ? it.shipped_qty : it.requested_qty);
+      } else {
+        v[it.product_id] = it.shipped_qty != null ? it.shipped_qty : it.requested_qty;
+      }
     });
     setVals(v);
   });
