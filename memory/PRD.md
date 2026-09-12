@@ -346,3 +346,9 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 
 ## CHANGELOG — 2026-06 (Fix tampilan qty RefillDetail pasca Kirim Barang)
 - RefillDetail.js: kolom read-only qty & label header kini mencerminkan shipped_qty saat status shipped (bukan reset ke requested_qty). Prioritas: received_qty (disputed/completed) → shipped_qty (shipped/disputed/completed) → requested_qty. Berlaku juga setelah Adjust & Kirim Ulang. RestokDetail sudah benar (tidak diubah). Diverifikasi via screenshot Owner (status shipped menampilkan Dikirim=2, bukan Diminta=5).
+
+## CHANGELOG — 2026-06 (Splash screen kustom Gagah Jaya)
+- Splash in-app di public/index.html: background merah #C8102E, konten tengah (Powered By putih kecil → logo Gagah Jaya → Tumbuh Bersama putih sedang), responsif via clamp(), auto-hilang setelah React mount (poll #root children, min 1.2s, fallback 8s).
+- Logo Gagah Jaya diunduh ke public/gagah-jaya-logo.png; background putih/checkerboard yang ter-bake dihapus via flood-fill (scipy.ndimage) jadi transparan agar menyatu dengan merah. Cache ?v=2.
+- manifest theme_color & background_color diselaraskan ke #C8102E; meta theme-color #C8102E.
+- Catatan: perubahan public/index.html perlu restart frontend agar aktif.

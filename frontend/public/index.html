@@ -3,7 +3,8 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#c52036" />
+        <meta name="theme-color" content="#C8102E" />
+        <link rel="preload" as="image" href="/gagah-jaya-logo.png?v=2" />
         <meta name="description" content="GJC Work Flow — monitoring pergerakan barang Gagah Jaya." />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -54,6 +55,71 @@
     </head>
     <body>
         <noscript>You need to enable JavaScript to run this app.</noscript>
+        <div id="app-splash" role="status" aria-label="Memuat aplikasi">
+            <span class="app-splash__pw">Powered By</span>
+            <img class="app-splash__logo" src="/gagah-jaya-logo.png?v=2" alt="Gagah Jaya" />
+            <span class="app-splash__tag">Tumbuh Bersama</span>
+        </div>
+        <style>
+            #app-splash {
+                position: fixed;
+                inset: 0;
+                z-index: 2147483647;
+                background: #C8102E;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: clamp(14px, 3.2vh, 30px);
+                padding: 24px;
+                transition: opacity 0.45s ease;
+            }
+            #app-splash.app-splash--hide { opacity: 0; pointer-events: none; }
+            .app-splash__pw {
+                color: #ffffff;
+                font-family: Inter, system-ui, -apple-system, sans-serif;
+                font-size: clamp(11px, 1.6vw, 14px);
+                font-weight: 600;
+                letter-spacing: 0.22em;
+                text-transform: uppercase;
+                opacity: 0.85;
+            }
+            .app-splash__logo {
+                width: clamp(150px, 34vw, 280px);
+                max-width: 72vw;
+                height: auto;
+                object-fit: contain;
+                filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.28));
+            }
+            .app-splash__tag {
+                color: #ffffff;
+                font-family: Inter, system-ui, -apple-system, sans-serif;
+                font-size: clamp(18px, 3vw, 26px);
+                font-weight: 700;
+                letter-spacing: 0.01em;
+            }
+        </style>
+        <script>
+            (function () {
+                var MIN_MS = 1200, start = Date.now();
+                function remove() {
+                    var s = document.getElementById("app-splash");
+                    if (!s) return;
+                    var wait = Math.max(0, MIN_MS - (Date.now() - start));
+                    setTimeout(function () {
+                        s.classList.add("app-splash--hide");
+                        setTimeout(function () { if (s && s.parentNode) s.parentNode.removeChild(s); }, 500);
+                    }, wait);
+                }
+                function whenReady() {
+                    var root = document.getElementById("root");
+                    if (root && root.childElementCount > 0) { remove(); }
+                    else { setTimeout(whenReady, 100); }
+                }
+                whenReady();
+                setTimeout(remove, 8000); // safety fallback
+            })();
+        </script>
         <div id="root"></div>
         <!--
       This HTML file is a template.

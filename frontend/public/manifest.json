@@ -12,6 +12,6 @@
   "start_url": "https://stock-tracker-2200.emergent.host/",
   "scope": "https://stock-tracker-2200.emergent.host/",
   "display": "standalone",
-  "theme_color": "#C52036",
-  "background_color": "#FFFFFF"
+  "theme_color": "#C8102E",
+  "background_color": "#C8102E"
 }
