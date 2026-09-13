@@ -91,7 +91,7 @@ export default function Layout({ children }) {
     <div className="min-h-screen flex bg-[hsl(210,40%,98%)]">
       <aside className={`fixed z-40 inset-y-0 left-0 w-64 bg-white border-r border-border flex flex-col transition-transform duration-200 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="h-16 flex items-center gap-2 px-5 border-b border-border">
-          <img src="/gjc-logo.png?v=7" alt="GJC" className="h-14 w-14 object-contain" />
+          <img src="/gjc-logo.png?v=8" alt="GJC" className="h-14 w-14 object-contain" />
           <span className="font-head font-extrabold text-lg tracking-tight">GJC Work Flow</span>
         </div>
         <nav className="flex-1 p-3 overflow-y-auto">
