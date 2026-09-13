@@ -352,3 +352,8 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Logo Gagah Jaya diunduh ke public/gagah-jaya-logo.png; background putih/checkerboard yang ter-bake dihapus via flood-fill (scipy.ndimage) jadi transparan agar menyatu dengan merah. Cache ?v=2.
 - manifest theme_color & background_color diselaraskan ke #C8102E; meta theme-color #C8102E.
 - Catatan: perubahan public/index.html perlu restart frontend agar aktif.
+
+## CHANGELOG — 2026-06 (Native splash = in-app splash)
+- Android: icon-192/512/apple-touch-icon regen = logo Gagah Jaya (82%) di atas merah #C8102E, purpose "any maskable", manifest ?v=12. Splash Android (icon + background_color merah) kini menampilkan logo Gagah Jaya di latar merah.
+- iOS: dibuat 8 apple-touch-startup-image di public/splash/ (merah + POWERED BY + logo + Tumbuh Bersama, Liberation Sans) untuk resolusi iPhone umum; link media-query ditambahkan di index.html (?v=1). Terverifikasi HTTP 200.
+- Konsekuensi: ikon home-screen PWA jadi badge Gagah Jaya merah (agar splash Android cocok). Perubahan index.html/manifest butuh restart frontend (sudah) & deploy agar aktif di production.
