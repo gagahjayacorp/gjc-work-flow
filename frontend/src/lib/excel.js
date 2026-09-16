@@ -1,5 +1,22 @@
 import * as XLSX from "xlsx";
 
+// Export daftar harga ke file .xlsx (kolom: Nama Produk, Kategori, SKU, Satuan, Harga Beli, Harga Jual)
+export function exportPriceListXlsx(rows) {
+  const data = rows.map((r) => ({
+    "Nama Produk": r.name,
+    Kategori: r.category || "",
+    SKU: r.sku_code || "",
+    Satuan: r.unit || "",
+    "Harga Beli": r.cost_price || 0,
+    "Harga Jual": r.price || 0,
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws["!cols"] = [{ wch: 36 }, { wch: 16 }, { wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 14 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Daftar Harga");
+  XLSX.writeFile(wb, "Daftar-Harga.xlsx");
+}
+
 // Export daftar stok ke file .xlsx (kolom: Nama SKU, Qty)
 export function exportStockXlsx(filename, rows) {
   const data = rows.map((r) => ({ "Nama SKU": r.name, Qty: r.qty }));
