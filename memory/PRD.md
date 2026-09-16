@@ -357,3 +357,9 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Android: icon-192/512/apple-touch-icon regen = logo Gagah Jaya (82%) di atas merah #C8102E, purpose "any maskable", manifest ?v=12. Splash Android (icon + background_color merah) kini menampilkan logo Gagah Jaya di latar merah.
 - iOS: dibuat 8 apple-touch-startup-image di public/splash/ (merah + POWERED BY + logo + Tumbuh Bersama, Liberation Sans) untuk resolusi iPhone umum; link media-query ditambahkan di index.html (?v=1). Terverifikasi HTTP 200.
 - Konsekuensi: ikon home-screen PWA jadi badge Gagah Jaya merah (agar splash Android cocok). Perubahan index.html/manifest butuh restart frontend (sudah) & deploy agar aktif di production.
+
+## CHANGELOG — 2026-06 (Ganti logo & icon ke GJC Work Flow transparan)
+- Sumber: PNG transparan (tanpa rembg) → gjc-logo.png (1322x1190). Digenerate: favicon.ico/16/32, icon-192/512, apple-touch-icon (scale ~0.98/1.0, max fill).
+- Login (desktop kecil, mobile besar) & Layout sidebar pakai gjc-logo.png?v=8. index.html favicon ?v=13, manifest icons ?v=13 purpose "any".
+- TIDAK diubah: in-app splash (index.html, gagah-jaya-logo.png) & native splash iOS (apple-splash-*.png) — tetap "Powered By / Gagah Jaya / Tumbuh Bersama". background_color splash tetap merah.
+- Diverifikasi via screenshot login desktop+mobile & icon-512.
