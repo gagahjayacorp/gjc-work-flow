@@ -58,11 +58,11 @@ export default function ProfitReport() {
 
   const byBranch = {};
   rows.forEach((c) => {
-    const b = byBranch[c.branch_id] || { name: c.branch_name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false };
-    b.omzet += c.total_omzet; b.cash += (c.total_cash || 0); b.qris += (c.total_qris || 0); b.discount += c.discount; b.operational += c.operational_cost; b.profit += c.profit; b.sold += c.total_sold; b.selisih += (c.selisih || 0); b.closed = true;
+    const b = byBranch[c.branch_id] || { name: c.branch_name, omzet: 0, omzetSystem: 0, hpp: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false };
+    b.omzet += c.total_omzet; b.omzetSystem += (c.total_omzet_system || 0); b.hpp += (c.total_hpp || 0); b.cash += (c.total_cash || 0); b.qris += (c.total_qris || 0); b.discount += c.discount; b.operational += c.operational_cost; b.profit += c.profit; b.sold += c.total_sold; b.selisih += (c.selisih || 0); b.closed = true;
     byBranch[c.branch_id] = b;
   });
-  const list = branches.map((br) => ({ id: br.id, ...(byBranch[br.id] || { name: br.name, omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false }) }));
+  const list = branches.map((br) => ({ id: br.id, ...(byBranch[br.id] || { name: br.name, omzet: 0, omzetSystem: 0, hpp: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0, closed: false }) }));
 
   // Penjualan Langsung Gudang — baris sejajar cabang
   const costMap = {}; products.forEach((p) => (costMap[p.id] = p.cost_price || 0));
@@ -75,11 +75,11 @@ export default function ProfitReport() {
     a.cash += (s.total || 0);
     return a;
   }, { sold: 0, hpp: 0, omzet: 0, discount: 0, cash: 0 });
-  const dsRow = { name: "Penjualan Langsung Gudang", sold: dsAgg.sold, omzet: dsAgg.omzet, cash: dsAgg.cash, qris: 0, discount: dsAgg.discount, operational: 0, profit: dsAgg.omzet - dsAgg.hpp - dsAgg.discount, selisih: 0, closed: directSales.length > 0, isDirect: true };
+  const dsRow = { name: "Penjualan Langsung Gudang", sold: dsAgg.sold, omzet: dsAgg.omzet, omzetSystem: dsAgg.omzet, hpp: dsAgg.hpp, cash: dsAgg.cash, qris: 0, discount: dsAgg.discount, operational: 0, profit: dsAgg.omzet - dsAgg.hpp - dsAgg.discount, selisih: 0, closed: directSales.length > 0, isDirect: true };
 
   // Filter cabang: saat cabang dipilih → hanya baris cabang itu (tanpa Penjualan Langsung Gudang)
   const allRows = branchFilter ? list.filter((b) => b.id === branchFilter) : [...list, dsRow];
-  const tot = allRows.reduce((a, b) => ({ omzet: a.omzet + b.omzet, cash: a.cash + b.cash, qris: a.qris + b.qris, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
+  const tot = allRows.reduce((a, b) => ({ omzet: a.omzet + b.omzet, omzetSystem: a.omzetSystem + (b.omzetSystem || 0), hpp: a.hpp + (b.hpp || 0), cash: a.cash + b.cash, qris: a.qris + b.qris, discount: a.discount + b.discount, operational: a.operational + b.operational, profit: a.profit + b.profit, sold: a.sold + b.sold, selisih: a.selisih + b.selisih }), { omzet: 0, omzetSystem: 0, hpp: 0, cash: 0, qris: 0, discount: 0, operational: 0, profit: 0, sold: 0, selisih: 0 });
 
   // OPEX proporsional: overlap hari antara periode item & range filter.
   // Saat cabang dipilih → hanya OPEX ter-tag cabang itu (Head Office tidak dipotong).
@@ -128,9 +128,9 @@ export default function ProfitReport() {
       </div>
 
       <div className="bg-white border border-border rounded-md overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
+        <table className="w-full text-sm min-w-[880px]">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-            <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Cash</th><th className="text-right px-4 py-3">QRIS</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Gross Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
+            <tr><th className="text-left px-4 py-3">Cabang</th><th className="text-right px-4 py-3">Terjual</th><th className="text-right px-4 py-3">Omzet</th><th className="text-right px-4 py-3">Omzet System</th><th className="text-right px-4 py-3">Total HPP</th><th className="text-right px-4 py-3">Cash</th><th className="text-right px-4 py-3">QRIS</th><th className="text-right px-4 py-3">Diskon</th><th className="text-right px-4 py-3">Operasional</th><th className="text-right px-4 py-3">Gross Profit</th><th className="text-right px-4 py-3">Selisih</th><th className="text-center px-4 py-3">Status</th></tr>
           </thead>
           <tbody>
             {allRows.map((b, i) => (
@@ -138,6 +138,8 @@ export default function ProfitReport() {
                 <td className="px-4 py-3 font-medium">{b.name}{b.isDirect && <span className="ml-2 text-[10px] uppercase tracking-wider bg-green-100 text-green-700 rounded px-1.5 py-0.5 font-semibold">Gudang</span>}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{b.sold}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{rp(b.omzet)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.omzetSystem)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.hpp)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.cash)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.qris)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{rp(b.discount)}</td>

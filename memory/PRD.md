@@ -371,3 +371,4 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Omzet per-item di Laporan Audit tetap = terjual×harga jual (informasi); hanya total yang pakai Omzet Real.
 - Frontend: label "Margin" → "Gross Profit" di seluruh app; kartu "Margin Hari Ini" di Dashboard dihapus (redundan dgn Gross Profit); preview koreksi di ProfitReport.js & AuditReport.js disesuaikan (omzet=real, profit=cash+qris−hpp, selisih=real−system).
 - Diverifikasi via curl (profit-summary, dashboard) + screenshot Laporan Profit & Dashboard. Perubahan ada di preview; perlu redeploy agar aktif di production.
+- Tambahan: kolom **Omzet System** (`total_omzet_system`) & **Total HPP** (`total_hpp`) di tabel Laporan Profit (per cabang + total + baris Penjualan Langsung Gudang). Terverifikasi via screenshot.
