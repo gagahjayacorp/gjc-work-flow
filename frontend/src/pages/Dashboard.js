@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader, StatCard, rp } from "@/components/ui-kit";
-import { Package, Warehouse, ArrowsClockwise, Truck, TrendUp, Storefront, WarningCircle, Money, CheckCircle, Scales, ChartLineUp, Cake } from "@phosphor-icons/react";
+import { Package, Warehouse, ArrowsClockwise, Truck, TrendUp, Storefront, WarningCircle, Money, CheckCircle, Scales, Cake } from "@phosphor-icons/react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from "recharts";
 
 export default function Dashboard() {
@@ -79,7 +79,6 @@ export default function Dashboard() {
                 {isOwner && <StatCard label="Terjual Hari Ini" value={d.sold_today} icon={TrendUp} tone="green" onClick={() => nav("/profit")} testid="stat-sold" />}
                 {isOwner && <StatCard label="Omzet Hari Ini" value={rp(d.omzet_today)} icon={Money} tone="green" onClick={() => nav("/profit")} testid="stat-omzet" />}
                 {isOwner && <StatCard label="Gross Profit Hari Ini" value={rp(d.profit_today)} icon={TrendUp} tone="green" onClick={() => nav("/profit")} testid="stat-gross" />}
-                {isOwner && <StatCard label="Margin Hari Ini" value={rp(d.gross_today)} icon={ChartLineUp} tone="green" onClick={() => nav("/profit")} testid="stat-margin" />}
                 {isOwner && <StatCard label="Net Profit Hari Ini" value={rp(summary?.daily?.net_profit || 0)} icon={TrendUp} tone="green" onClick={() => nav("/profit")} testid="stat-net" />}
                 {isOwner && <StatCard label="Selisih Uang Hari Ini" value={rp(d.selisih_today)} icon={Scales} tone={(d.selisih_today || 0) === 0 ? "default" : "amber"} onClick={() => nav("/audit")} testid="stat-selisih" />}
               </div>
@@ -118,7 +117,7 @@ export default function Dashboard() {
 
               {isOwner && summary && (
                 <>
-                  <h2 className="font-head text-lg font-bold mt-8 mb-3">Net Profit (Margin − Diskon − Operasional − OPEX)</h2>
+                  <h2 className="font-head text-lg font-bold mt-8 mb-3">Net Profit (Gross Profit − Diskon − Operasional − OPEX)</h2>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     {[["Harian", summary.daily], ["Mingguan (7 hari)", summary.weekly], ["Bulanan (bulan ini)", summary.monthly]].map(([lbl, s]) => (
                       <div key={lbl} className="bg-white border border-border rounded-md p-5" data-testid={`netprofit-${lbl.split(" ")[0].toLowerCase()}`}>
@@ -126,7 +125,7 @@ export default function Dashboard() {
                         <div className="font-head text-3xl font-extrabold mt-2 text-green-700">{rp(s.net_profit)}</div>
                         <div className="mt-3 space-y-1 text-xs text-muted-foreground">
                           <div className="flex justify-between"><span>Omzet</span><span className="tabular-nums">{rp(s.omzet)}</span></div>
-                          <div className="flex justify-between"><span>Margin</span><span className="tabular-nums text-slate-700 font-semibold">{rp(s.gross_profit)}</span></div>
+                          <div className="flex justify-between"><span>Gross Profit</span><span className="tabular-nums text-slate-700 font-semibold">{rp(s.gross_profit)}</span></div>
                           <div className="flex justify-between"><span>− Diskon</span><span className="tabular-nums">{rp(s.discount)}</span></div>
                           <div className="flex justify-between"><span>− Operasional (closing)</span><span className="tabular-nums">{rp(s.operational)}</span></div>
                           <div className="flex justify-between"><span>− OPEX (gaji dll)</span><span className="tabular-nums">{rp(s.opex)}</span></div>

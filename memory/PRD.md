@@ -363,3 +363,11 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Login (desktop kecil, mobile besar) & Layout sidebar pakai gjc-logo.png?v=8. index.html favicon ?v=13, manifest icons ?v=13 purpose "any".
 - TIDAK diubah: in-app splash (index.html, gagah-jaya-logo.png) & native splash iOS (apple-splash-*.png) — tetap "Powered By / Gagah Jaya / Tumbuh Bersama". background_color splash tetap merah.
 - Diverifikasi via screenshot login desktop+mobile & icon-512.
+
+## CHANGELOG — 2026-06 (Rumus Omzet Real / Gross Profit berbasis CASH+QRIS)
+- Rumus baru di seluruh app: **Omzet (ditampilkan)** = CASH + QRIS + Total Diskon + Operasional Harian (Omzet Real). **Gross Profit** = CASH + QRIS − HPP. **Net Profit** = Gross Profit − Diskon − Operasional − OPEX (direbase ke gross baru). **Selisih** = Omzet Real − Omzet System (Omzet System = terjual×harga jual, disimpan di field `total_omzet_system` sebagai pembanding).
+- Backend `create_closing` & `edit_closing` (server.py): `total_omzet`=Omzet Real, `total_omzet_system`=Σ(sold×price), `total_gross_profit`=`profit`=cash+qris−hpp, `net_profit`=gross−disc−ops, `selisih`=real−system. HPP, input CASH/QRIS/Diskon/Operasional, dan logika stok/sold TIDAK diubah.
+- Migrasi satu kali (settings key `omzet_real_v1`) menghitung ulang semua closings + closings_archive lama ke rumus baru. Synthetic (Set Stok Awal) dilewati. Terverifikasi numerik akurat pada data historis.
+- Omzet per-item di Laporan Audit tetap = terjual×harga jual (informasi); hanya total yang pakai Omzet Real.
+- Frontend: label "Margin" → "Gross Profit" di seluruh app; kartu "Margin Hari Ini" di Dashboard dihapus (redundan dgn Gross Profit); preview koreksi di ProfitReport.js & AuditReport.js disesuaikan (omzet=real, profit=cash+qris−hpp, selisih=real−system).
+- Diverifikasi via curl (profit-summary, dashboard) + screenshot Laporan Profit & Dashboard. Perubahan ada di preview; perlu redeploy agar aktif di production.

@@ -555,7 +555,7 @@ async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_
                   "opening": 0, "refilled": 0, "restocked": 0, "closing": max(0, it.qty),
                   "sold": 0, "omzet": 0, "hpp": 0, "gross_profit": 0} for it in body.items]
         doc = {"id": str(uuid.uuid4()), "branch_id": body.target, "branch_name": br["name"], "date": today_str(),
-               "items": items, "total_sold": 0, "total_omzet": 0.0, "total_hpp": 0.0, "total_gross_profit": 0.0,
+               "items": items, "total_sold": 0, "total_omzet": 0.0, "total_omzet_system": 0.0, "total_hpp": 0.0, "total_gross_profit": 0.0,
                "total_cash": 0, "total_qris": 0, "bundling_25": 0, "bundling_29": 0, "diskon_partai": 0,
                "discount": 0, "operational_cost": 0, "operational_items": [],
                "profit": 0, "net_profit": 0, "selisih": 0,
@@ -1057,7 +1057,7 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         total_omzet += omzet
         total_hpp += hpp
         await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
-    total_gross = total_omzet - total_hpp
+    omzet_system = total_omzet  # Σ(terjual × harga jual) — disimpan sebagai pembanding
     discrepancy_items = sum(1 for it in items if it.get("discrepancy"))
     cash = body.total_cash or 0
     qris = body.total_qris or 0
@@ -1069,16 +1069,17 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     ops = sum(o["amount"] for o in op_items) if op_items else (body.operational_cost or 0)
     if not op_items and ops:
         op_items = [{"amount": ops, "note": ""}]
-    money_in = cash + qris + disc + ops
-    net_profit = total_gross - disc - ops
-    selisih = money_in - total_omzet
+    omzet_real = cash + qris + disc + ops
+    gross_profit = cash + qris - total_hpp
+    net_profit = gross_profit - disc - ops
+    selisih = omzet_real - omzet_system
     doc = {"id": str(uuid.uuid4()), "branch_id": branch_id, "branch_name": user.get("branch_name"), "date": d,
-           "items": items, "total_sold": total_sold, "total_omzet": total_omzet,
-           "total_hpp": total_hpp, "total_gross_profit": total_gross,
+           "items": items, "total_sold": total_sold, "total_omzet": omzet_real, "total_omzet_system": omzet_system,
+           "total_hpp": total_hpp, "total_gross_profit": gross_profit,
            "total_cash": cash, "total_qris": qris,
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
            "discount": disc, "operational_cost": ops, "operational_items": op_items,
-           "profit": net_profit, "net_profit": net_profit, "selisih": selisih,
+           "profit": gross_profit, "net_profit": net_profit, "selisih": selisih,
            "discrepancy_items": discrepancy_items,
            "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now}
     await db.closings.insert_one(doc)
@@ -1126,7 +1127,7 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         total_sold += it["sold"]
         total_omzet += it["omzet"]
         total_hpp += it["hpp"]
-    total_gross = total_omzet - total_hpp
+    omzet_system = total_omzet
     cash = body.total_cash if body.total_cash is not None else c.get("total_cash", 0)
     qris = body.total_qris if body.total_qris is not None else c.get("total_qris", 0)
     b25 = body.bundling_25 if body.bundling_25 is not None else (c.get("bundling_25", 0) or 0)
@@ -1141,14 +1142,15 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         ops = body.operational_cost if body.operational_cost is not None else c.get("operational_cost", 0)
         if not op_items and ops:
             op_items = [{"amount": ops, "note": ""}]
-    money_in = cash + qris + disc + ops
-    net_profit = total_gross - disc - ops
-    selisih = money_in - total_omzet
-    upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": total_omzet,
-           "total_hpp": total_hpp, "total_gross_profit": total_gross,
+    omzet_real = cash + qris + disc + ops
+    gross_profit = cash + qris - total_hpp
+    net_profit = gross_profit - disc - ops
+    selisih = omzet_real - omzet_system
+    upd = {"items": c["items"], "total_sold": total_sold, "total_omzet": omzet_real, "total_omzet_system": omzet_system,
+           "total_hpp": total_hpp, "total_gross_profit": gross_profit,
            "discrepancy_items": sum(1 for it in c["items"] if it.get("discrepancy")),
            "total_cash": cash, "total_qris": qris, "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai, "discount": disc, "operational_cost": ops, "operational_items": op_items,
-           "profit": net_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
+           "profit": gross_profit, "net_profit": net_profit, "selisih": selisih, "edited_by": user["name"], "edited_at": now_iso()}
     await db.closings.update_one({"id": cid}, {"$set": upd})
     if await db.balance_moves.count_documents({"ref": cid}):
         await clear_balance_moves(cid)
@@ -2378,6 +2380,31 @@ async def seed():
         await db.opex.update_one({"_id": o["_id"]}, {"$set": {"start_date": sd, "end_date": end_of_month(sd)}})
     # migrate legacy OPEX target: default Head Office
     await db.opex.update_many({"target": {"$exists": False}}, {"$set": {"target": "head_office", "target_name": "Head Office"}})
+
+    # one-time: recompute closings to Omzet Real / Gross Profit baru (CASH+QRIS based)
+    if not await db.settings.find_one({"key": "omzet_real_v1"}):
+        for coll in (db.closings, db.closings_archive):
+            async for c in coll.find({}):
+                if c.get("synthetic"):
+                    continue
+                items = c.get("items", [])
+                omzet_system = sum((it.get("sold", 0) or 0) * (it.get("price", 0) or 0) for it in items)
+                total_hpp = c.get("total_hpp")
+                if total_hpp is None:
+                    total_hpp = sum((it.get("sold", 0) or 0) * (it.get("cost", 0) or 0) for it in items)
+                cash = c.get("total_cash", 0) or 0
+                qris = c.get("total_qris", 0) or 0
+                disc = c.get("discount", 0) or 0
+                ops = c.get("operational_cost", 0) or 0
+                omzet_real = cash + qris + disc + ops
+                gross_profit = cash + qris - total_hpp
+                net_profit = gross_profit - disc - ops
+                selisih = omzet_real - omzet_system
+                await coll.update_one({"_id": c["_id"]}, {"$set": {
+                    "total_omzet": omzet_real, "total_omzet_system": omzet_system,
+                    "total_hpp": total_hpp, "total_gross_profit": gross_profit,
+                    "profit": gross_profit, "net_profit": net_profit, "selisih": selisih}})
+        await db.settings.update_one({"key": "omzet_real_v1"}, {"$set": {"value": True, "at": now_iso()}}, upsert=True)
 
     # backfill payment id + kind for legacy PO payments so they can be edited/deleted.
     # Only assign ids when it stays SAFE for balance integrity:

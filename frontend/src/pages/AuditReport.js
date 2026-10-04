@@ -41,12 +41,14 @@ export default function AuditReport() {
   };
 
   const editPreview = editDoc ? (() => {
-    let sold = 0, omzet = 0;
-    editDoc.items.forEach((it) => { const s = it.opening + (it.restocked || 0) + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzet += s * (it.price || 0); });
+    let sold = 0, omzetSystem = 0, hpp = 0;
+    editDoc.items.forEach((it) => { const s = it.opening + (it.restocked || 0) + it.refilled - Number(editVals[it.product_id] || 0); sold += s; omzetSystem += s * (it.price || 0); hpp += s * (it.cost || 0); });
     const totalOp = opItems.reduce((a, r) => a + (Number(r.amount) || 0), 0);
     const disc = (Number(money.bundling_25) || 0) * 1000 + (Number(money.bundling_29) || 0) * 2000 + (Number(money.diskon_partai) || 0);
-    const moneyIn = (Number(money.cash) || 0) + (Number(money.qris) || 0) + disc + totalOp;
-    return { sold, omzet, profit: omzet - disc - totalOp, selisih: moneyIn - omzet };
+    const cash = Number(money.cash) || 0, qris = Number(money.qris) || 0;
+    const omzetReal = cash + qris + disc + totalOp;
+    const gross = cash + qris - hpp;
+    return { sold, omzet: omzetReal, profit: gross, selisih: omzetReal - omzetSystem };
   })() : null;
 
   return (
