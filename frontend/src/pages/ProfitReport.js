@@ -150,6 +150,22 @@ export default function ProfitReport() {
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-border bg-slate-50 font-bold" data-testid="profit-total-row">
+              <td className="px-4 py-3">TOTAL</td>
+              <td className="px-4 py-3 text-right tabular-nums">{tot.sold}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.omzet)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.omzetSystem)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.hpp)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.cash)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.qris)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.discount)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{rp(tot.operational)}</td>
+              <td className="px-4 py-3 text-right tabular-nums text-green-700">{rp(tot.profit)}</td>
+              <td className={`px-4 py-3 text-right tabular-nums ${tot.selisih === 0 ? "" : "text-amber-600"}`}>{rp(tot.selisih)}</td>
+              <td className="px-4 py-3"></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
 

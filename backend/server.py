@@ -2351,6 +2351,24 @@ async def seed():
     await db.users.create_index("email", unique=True)
     # Partial unique index: cegah closing operasional ganda per (cabang, tanggal, user)
     await db.closings.update_many({"synthetic": {"$exists": False}}, {"$set": {"synthetic": False}})
+    # one-time: hapus closing operasional duplikat (branch_id+date+created_by_id), simpan created_at terkecil
+    if not await db.settings.find_one({"key": "closing_dedupe_v1"}):
+        groups = {}
+        async for c in db.closings.find({"synthetic": False}):
+            key = (c.get("branch_id"), c.get("date"), c.get("created_by_id"))
+            groups.setdefault(key, []).append(c)
+        removed = 0
+        for docs in groups.values():
+            if len(docs) <= 1:
+                continue
+            docs.sort(key=lambda d: (d.get("created_at") or ""))
+            for extra in docs[1:]:
+                await db.balance_moves.delete_many({"ref": extra.get("id")})
+                await db.closings.delete_one({"_id": extra["_id"]})
+                removed += 1
+        if removed:
+            logging.warning(f"Dedupe closing: {removed} dokumen duplikat dihapus beserta balance_move terkait")
+        await db.settings.update_one({"key": "closing_dedupe_v1"}, {"$set": {"value": True, "at": now_iso()}}, upsert=True)
     try:
         await db.closings.create_index(
             [("branch_id", 1), ("date", 1), ("created_by_id", 1)],
