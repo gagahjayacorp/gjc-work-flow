@@ -372,3 +372,8 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Frontend: label "Margin" → "Gross Profit" di seluruh app; kartu "Margin Hari Ini" di Dashboard dihapus (redundan dgn Gross Profit); preview koreksi di ProfitReport.js & AuditReport.js disesuaikan (omzet=real, profit=cash+qris−hpp, selisih=real−system).
 - Diverifikasi via curl (profit-summary, dashboard) + screenshot Laporan Profit & Dashboard. Perubahan ada di preview; perlu redeploy agar aktif di production.
 - Tambahan: kolom **Omzet System** (`total_omzet_system`) & **Total HPP** (`total_hpp`) di tabel Laporan Profit (per cabang + total + baris Penjualan Langsung Gudang). Terverifikasi via screenshot.
+
+## CHANGELOG — 2026-06 (Anti-double closing: partial unique index + tombol disable)
+- Backend server.py: validasi duplikat closing diganti dari cek-lalu-simpan → **partial unique index** pada `closings` untuk `(branch_id, date, created_by_id)` dengan `partialFilterExpression={"synthetic": False}` (MongoDB tidak izinkan `$exists:false`, jadi closing operasional kini set `synthetic: False` eksplisit + backfill data lama). Insert dibungkus try/except `DuplicateKeyError` → HTTP 400 "Anda sudah melakukan closing untuk cabang ini pada tanggal tersebut". Index dibuat di seed() dengan try/except agar startup tidak crash bila ada duplikat lama. Closing synthetic (Set Stok Awal) tetap boleh ganda.
+- Frontend Closing.js: state `submitting`; tombol "Kirim Closing" disabled + label "Menyimpan..." sejak klik pertama sampai respons server → cegah double submit.
+- Terverifikasi: insert ganda operasional ditolak (DuplicateKeyError), synthetic ganda diizinkan, frontend compiled. Perlu redeploy agar aktif di production.

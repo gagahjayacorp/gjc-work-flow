@@ -15,6 +15,7 @@ from fastapi import FastAPI, APIRouter, Request, Response, HTTPException, Depend
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -1024,10 +1025,8 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     require_staff(user)
     d = body.date or today_str()
     branch_id = user["branch_id"]
-    dup = await db.closings.find_one({"branch_id": branch_id, "date": d, "synthetic": {"$ne": True}, "$or": [{"created_by_id": user.get("id")}, {"created_by": user["name"]}]})
-    if dup:
-        raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk cabang ini pada tanggal tersebut")
-    # Barrier: semua refill/restok cabang harus sudah selesai (completed) atau ditolak (rejected)
+    now = now_iso()
+    opening_map, refilled, restocked = await closing_basis(branch_id, now)
     active_refill = await db.refills.count_documents({"branch_id": branch_id, "status": {"$nin": ["completed", "rejected"]}})
     active_restock = await db.restocks.count_documents({"branch_id": branch_id, "status": {"$nin": ["completed", "rejected"]}})
     pending_total = active_refill + active_restock
@@ -1080,9 +1079,12 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
            "bundling_25": b25, "bundling_29": b29, "diskon_partai": partai,
            "discount": disc, "operational_cost": ops, "operational_items": op_items,
            "profit": gross_profit, "net_profit": net_profit, "selisih": selisih,
-           "discrepancy_items": discrepancy_items,
+           "discrepancy_items": discrepancy_items, "synthetic": False,
            "created_by": user["name"], "created_by_id": user.get("id"), "created_at": now}
-    await db.closings.insert_one(doc)
+    try:
+        await db.closings.insert_one(doc)
+    except DuplicateKeyError:
+        raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk cabang ini pada tanggal tersebut")
     await add_balance_move(doc["id"], "cash", "in", cash, d, "Closing Cabang", user.get("branch_name") or "")
     await add_balance_move(doc["id"], "bank", "in", qris, d, "Closing Cabang (QRIS)", user.get("branch_name") or "")
     doc.pop("_id", None)
@@ -2347,6 +2349,17 @@ CATALOG = [
 
 async def seed():
     await db.users.create_index("email", unique=True)
+    # Partial unique index: cegah closing operasional ganda per (cabang, tanggal, user)
+    await db.closings.update_many({"synthetic": {"$exists": False}}, {"$set": {"synthetic": False}})
+    try:
+        await db.closings.create_index(
+            [("branch_id", 1), ("date", 1), ("created_by_id", 1)],
+            unique=True,
+            partialFilterExpression={"synthetic": False},
+            name="uniq_branch_date_user",
+        )
+    except Exception as e:
+        logging.warning(f"Lewati pembuatan unique index closings (kemungkinan ada duplikat lama): {e}")
     if await db.branches.count_documents({}) == 0:
         for i in range(1, 6):
             await db.branches.insert_one({"id": f"branch-{i}", "name": f"Cabang {i}", "code": f"CB{i}"})

@@ -23,6 +23,7 @@ export default function Closing() {
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState("input");
   const [alreadyClosed, setAlreadyClosed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [draftKey, setDraftKey] = useState(null);
   const loadedRef = useRef(false);
 
@@ -94,9 +95,11 @@ export default function Closing() {
 
   const submit = async () => {
     if (alreadyClosed) return toast.error("Anda sudah melakukan closing untuk hari ini");
+    if (submitting) return;
     const items = Object.entries(closing).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, closing_qty: Number(v) }));
     if (items.length === 0) return toast.error("Isi minimal 1 sisa stok");
     if (cash === "" || qris === "") return toast.error("Total Cash & QRIS wajib diisi (isi 0 jika tidak ada)");
+    setSubmitting(true);
     try {
       const operational_items = opItems.map((r) => ({ amount: Number(r.amount) || 0, note: (r.note || "").trim() }));
       const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: totalOperational, operational_items });
@@ -104,7 +107,7 @@ export default function Closing() {
       setAlreadyClosed(true);
       if (draftKey) localStorage.removeItem(draftKey);
       setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setOpItems([{ amount: "", note: "" }]); setCash(""); setQris(""); loadHistory(); setTab("history");
-    } catch (e) { toast.error(apiErr(e)); }
+    } catch (e) { toast.error(apiErr(e)); } finally { setSubmitting(false); }
   };
 
   return (
@@ -170,7 +173,7 @@ export default function Closing() {
               <div className="mt-4">
                 {alreadyClosed && <div data-testid="already-closed-msg" className="text-sm font-medium text-white bg-white/15 rounded-md px-3 py-2 mb-3">Anda sudah melakukan closing untuk hari ini</div>}
                 <div className="flex justify-end">
-                  <button data-testid="submit-closing-btn" onClick={submit} disabled={alreadyClosed} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{alreadyClosed ? "Sudah Closing Hari Ini" : "Kirim Closing"}</button>
+                  <button data-testid="submit-closing-btn" onClick={submit} disabled={alreadyClosed || submitting} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{alreadyClosed ? "Sudah Closing Hari Ini" : submitting ? "Menyimpan..." : "Kirim Closing"}</button>
                 </div>
               </div>
             </div>
