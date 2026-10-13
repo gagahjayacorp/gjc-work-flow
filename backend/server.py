@@ -979,6 +979,130 @@ async def receive_restock(rid: str, body: RestockReceiveBody, user: dict = Depen
     return await db.restocks.find_one({"id": rid}, {"_id": 0})
 
 
+# ---------------- Transfer Cabang -> Gudang ----------------
+class TransferItemIn(BaseModel):
+    product_id: str
+    qty: int
+
+class TransferBody(BaseModel):
+    note: Optional[str] = ""
+    items: List[TransferItemIn]
+
+class TransferConfirmItem(BaseModel):
+    product_id: str
+    received_qty: int
+
+class TransferConfirmBody(BaseModel):
+    note: Optional[str] = ""
+    items: List[TransferConfirmItem] = []
+
+class TransferRejectBody(BaseModel):
+    note: str
+
+async def transfer_available(branch_id: str):
+    """Stok tersedia untuk transfer = stok berjalan (sudah dikurangi transfer selesai di window) - transfer pending."""
+    opening_map, refilled, restocked, transferred = await closing_basis(branch_id, now_iso())
+    pending = {}
+    async for t in db.transfers.find({"branch_id": branch_id, "status": "pending"}):
+        for it in t["items"]:
+            pending[it["product_id"]] = pending.get(it["product_id"], 0) + (it.get("qty") or 0)
+    prods = await product_map()
+    return {pid: opening_map.get(pid, 0) + refilled.get(pid, 0) + restocked.get(pid, 0) - transferred.get(pid, 0) - pending.get(pid, 0) for pid in prods}
+
+@api.get("/transfers/available")
+async def transfers_available(user: dict = Depends(get_current_user)):
+    require_staff(user)
+    return await transfer_available(user["branch_id"])
+
+@api.post("/transfers")
+async def create_transfer(body: TransferBody, user: dict = Depends(get_current_user)):
+    require_staff(user)
+    branch_id = user["branch_id"]
+    merged = {}
+    for it in body.items:
+        if it.qty < 0:
+            raise HTTPException(status_code=400, detail="Qty tidak boleh negatif")
+        if it.qty > 0:
+            merged[it.product_id] = merged.get(it.product_id, 0) + it.qty
+    if not merged:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 qty transfer")
+    avail = await transfer_available(branch_id)
+    prods = await product_map()
+    items = []
+    for pid, qty in merged.items():
+        if pid not in prods:
+            raise HTTPException(status_code=400, detail="Produk tidak ditemukan")
+        a = avail.get(pid, 0)
+        if qty > a:
+            raise HTTPException(status_code=400, detail=f"Qty transfer {prods[pid].get('name')} ({qty}) melebihi stok tersedia ({max(a, 0)})")
+        items.append({"product_id": pid, "name": prods[pid].get("name", "?"), "price": prods[pid].get("price", 0), "qty": qty, "received_qty": None, "diff": 0})
+    doc = {"id": str(uuid.uuid4()), "branch_id": branch_id, "branch_name": user.get("branch_name"), "items": items,
+           "status": "pending", "note": (body.note or "").strip(), "created_by": user["name"], "created_by_id": user.get("id"),
+           "created_at": now_iso(), "history": [{"status": "pending", "by": user["name"], "at": now_iso(), "note": (body.note or "").strip()}]}
+    await db.transfers.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api.get("/transfers")
+async def list_transfers(status: Optional[str] = None, user: dict = Depends(get_current_user)):
+    q = {}
+    if user.get("role") == "branch_staff":
+        q["branch_id"] = user["branch_id"]
+    elif not is_warehouse_side(user):
+        raise HTTPException(status_code=403, detail="Akses ditolak")
+    if status:
+        q["status"] = status
+    return await db.transfers.find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)
+
+@api.put("/transfers/{tid}/confirm")
+async def confirm_transfer(tid: str, body: TransferConfirmBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    t = await db.transfers.find_one({"id": tid})
+    if not t:
+        raise HTTPException(status_code=404, detail="Transfer tidak ditemukan")
+    if t["status"] != "pending":
+        raise HTTPException(status_code=409, detail="Transfer sudah diproses. Muat ulang halaman.")
+    rmap = {i.product_id: i.received_qty for i in body.items}
+    for it in t["items"]:
+        rq = rmap.get(it["product_id"], it["qty"])
+        if rq < 0:
+            raise HTTPException(status_code=400, detail="Qty diterima tidak boleh negatif")
+        it["received_qty"] = rq
+        it["diff"] = rq - it["qty"]
+    total_diff = sum(abs(it["diff"]) for it in t["items"])
+    now = now_iso()
+    hist = t.get("history", [])
+    hist.append({"status": "completed", "by": user["name"], "at": now, "note": (body.note or "").strip()})
+    claim = await db.transfers.update_one({"id": tid, "status": "pending"}, {"$set": {"items": t["items"], "status": "completed", "completed_at": now, "completed_date": today_str(), "confirmed_by": user["name"], "confirm_note": (body.note or "").strip(), "has_discrepancy": total_diff > 0, "history": hist}})
+    if claim.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Transfer sudah diproses. Muat ulang halaman.")
+    for it in t["items"]:
+        await adjust_branch(t["branch_id"], it["product_id"], -it["qty"])
+        if it["received_qty"]:
+            await adjust_warehouse(it["product_id"], it["received_qty"])
+    return await db.transfers.find_one({"id": tid}, {"_id": 0})
+
+@api.put("/transfers/{tid}/reject")
+async def reject_transfer(tid: str, body: TransferRejectBody, user: dict = Depends(get_current_user)):
+    require_warehouse(user)
+    if not (body.note or "").strip():
+        raise HTTPException(status_code=400, detail="Isi alasan penolakan")
+    entry = {"status": "rejected", "by": user["name"], "at": now_iso(), "note": body.note.strip()}
+    claim = await db.transfers.update_one({"id": tid, "status": "pending"}, {"$set": {"status": "rejected", "rejected_at": now_iso(), "reject_note": body.note.strip()}, "$push": {"history": entry}})
+    if claim.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Transfer tidak ditemukan atau sudah diproses")
+    return await db.transfers.find_one({"id": tid}, {"_id": 0})
+
+@api.put("/transfers/{tid}/cancel")
+async def cancel_transfer(tid: str, user: dict = Depends(get_current_user)):
+    require_staff(user)
+    entry = {"status": "cancelled", "by": user["name"], "at": now_iso(), "note": ""}
+    claim = await db.transfers.update_one({"id": tid, "branch_id": user["branch_id"], "status": "pending"}, {"$set": {"status": "cancelled", "cancelled_at": now_iso()}, "$push": {"history": entry}})
+    if claim.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Transfer tidak ditemukan atau sudah diproses gudang")
+    return await db.transfers.find_one({"id": tid}, {"_id": 0})
+
+
 # ---------------- Closing ----------------
 async def closing_basis(branch_id: str, end_ts: str):
     """Stok Awal = snapshot closing_qty dari closing TERAKHIR cabang (tidak dihitung ulang dari stok live).
@@ -1003,7 +1127,12 @@ async def closing_basis(branch_id: str, end_ts: str):
         if in_window(r.get("completed_at")):
             for it in r["items"]:
                 restocked[it["product_id"]] = restocked.get(it["product_id"], 0) + (it.get("received_qty") or 0)
-    return opening_map, refilled, restocked
+    transferred = {}
+    async for t in db.transfers.find({"branch_id": branch_id, "status": "completed"}):
+        if in_window(t.get("completed_at")):
+            for it in t["items"]:
+                transferred[it["product_id"]] = transferred.get(it["product_id"], 0) + (it.get("qty") or 0)
+    return opening_map, refilled, restocked, transferred
 
 @api.get("/closings/running")
 async def closing_running(user: dict = Depends(get_current_user)):
@@ -1011,13 +1140,14 @@ async def closing_running(user: dict = Depends(get_current_user)):
     require_staff(user)
     branch_id = user["branch_id"]
     prods = await product_map()
-    opening_map, refilled, restocked = await closing_basis(branch_id, now_iso())
+    opening_map, refilled, restocked, transferred = await closing_basis(branch_id, now_iso())
     out = {}
     for pid in prods:
         op = opening_map.get(pid, 0)
         rf = refilled.get(pid, 0)
         rs = restocked.get(pid, 0)
-        out[pid] = {"opening": op, "refilled": rf, "restocked": rs, "running": op + rf + rs}
+        tr = transferred.get(pid, 0)
+        out[pid] = {"opening": op, "refilled": rf, "restocked": rs, "transferred": tr, "running": op + rf + rs - tr}
     return out
 
 @api.post("/closings")
@@ -1026,14 +1156,16 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     d = body.date or today_str()
     branch_id = user["branch_id"]
     now = now_iso()
-    opening_map, refilled, restocked = await closing_basis(branch_id, now)
     active_refill = await db.refills.count_documents({"branch_id": branch_id, "status": {"$nin": ["completed", "rejected"]}})
     active_restock = await db.restocks.count_documents({"branch_id": branch_id, "status": {"$nin": ["completed", "rejected"]}})
     pending_total = active_refill + active_restock
     if pending_total > 0:
         raise HTTPException(status_code=400, detail=f"Masih ada {pending_total} pengiriman (refill/restok) yang belum selesai diproses untuk cabang ini. Konfirmasi terima atau tolak semua pengiriman tersebut sebelum menyimpan closing.")
+    pending_tr = await db.transfers.count_documents({"branch_id": branch_id, "status": "pending"})
+    if pending_tr > 0:
+        raise HTTPException(status_code=400, detail=f"Masih ada {pending_tr} transfer stok ke gudang yang belum dikonfirmasi. Tunggu konfirmasi gudang atau batalkan transfer tersebut sebelum closing.")
     now = now_iso()
-    opening_map, refilled, restocked = await closing_basis(branch_id, now)
+    opening_map, refilled, restocked, transferred = await closing_basis(branch_id, now)
     prods = await product_map()
     items = []
     total_sold = 0
@@ -1046,12 +1178,13 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         opening = opening_map.get(ci.product_id, 0)
         ref = refilled.get(ci.product_id, 0)
         rst = restocked.get(ci.product_id, 0)
-        running = opening + ref + rst
+        tro = transferred.get(ci.product_id, 0)
+        running = opening + ref + rst - tro
         sold = running - ci.closing_qty
         omzet = sold * price
         hpp = sold * cost
         disc_flag = sold < 0
-        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "restocked": rst, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp, "discrepancy": disc_flag, "discrepancy_qty": abs(sold) if disc_flag else 0})
+        items.append({"product_id": ci.product_id, "name": p.get("name", "?"), "price": price, "cost": cost, "opening": opening, "refilled": ref, "restocked": rst, "transferred_out": tro, "closing": ci.closing_qty, "sold": sold, "omzet": omzet, "hpp": hpp, "gross_profit": omzet - hpp, "discrepancy": disc_flag, "discrepancy_qty": abs(sold) if disc_flag else 0})
         total_sold += sold
         total_omzet += omzet
         total_hpp += hpp
@@ -1116,7 +1249,7 @@ async def edit_closing(cid: str, body: ClosingEditBody, user: dict = Depends(get
         price = it.get("price", prods.get(it["product_id"], {}).get("price", 0))
         cost = it.get("cost", prods.get(it["product_id"], {}).get("cost_price", 0))
         it["cost"] = cost
-        it["sold"] = it.get("opening", 0) + it.get("refilled", 0) + it.get("restocked", 0) - it["closing"]
+        it["sold"] = it.get("opening", 0) + it.get("refilled", 0) + it.get("restocked", 0) - (it.get("transferred_out", 0) or 0) - it["closing"]
         it["omzet"] = it["sold"] * price
         it["hpp"] = it["sold"] * cost
         it["gross_profit"] = it["omzet"] - it["hpp"]

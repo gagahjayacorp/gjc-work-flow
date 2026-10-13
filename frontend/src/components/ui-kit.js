@@ -38,6 +38,7 @@ const STATUS = {
   disputed: { label: "Perlu Adjust", cls: "bg-orange-100 text-orange-800" },
   completed: { label: "Selesai", cls: "bg-green-100 text-green-800" },
   rejected: { label: "Ditolak", cls: "bg-red-100 text-red-700" },
+  cancelled: { label: "Dibatalkan", cls: "bg-slate-200 text-slate-600" },
 };
 
 export function StatusBadge({ status }) {

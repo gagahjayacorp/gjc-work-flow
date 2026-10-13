@@ -28,6 +28,7 @@ import MutasiSaldo from "@/pages/MutasiSaldo";
 import FinanceReport from "@/pages/FinanceReport";
 import PriceList from "@/pages/PriceList";
 import SetInitialStock from "@/pages/SetInitialStock";
+import TransferPage from "@/pages/TransferPage";
 
 const WH = ["owner", "warehouse_admin"];
 const ALL = ["owner", "warehouse_admin", "branch_staff"];
@@ -50,6 +51,7 @@ function App() {
           <Route path="/refills/:id" element={page(<RefillDetail />, ALL)} />
           <Route path="/restock" element={page(<RestokPage />, ALL)} />
           <Route path="/restock/:id" element={page(<RestokDetail />, ALL)} />
+          <Route path="/transfers" element={page(<TransferPage />, ALL)} />
           <Route path="/closing" element={page(<Closing />, ["branch_staff"])} />
           <Route path="/price-list" element={page(<PriceList />, ["owner", "warehouse_admin", "branch_staff"])} />
           <Route path="/set-initial-stock" element={page(<SetInitialStock />, ["owner"])} />

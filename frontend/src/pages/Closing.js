@@ -132,10 +132,10 @@ export default function Closing() {
           </div>
 
           <div className="bg-white border border-border rounded-md max-h-[55vh] overflow-y-auto">
-            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Awal · Restok · Refill · Terjual)</span><span className="w-20 text-right">Sisa Fisik</span></div>
+            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk (Awal · Restok · Refill · Transfer · Terjual)</span><span className="w-20 text-right">Sisa Fisik</span></div>
             {rows.map((p) => {
               const sys = stock[p.id] || 0;
-              const b = basis[p.id] || { opening: 0, refilled: 0, restocked: 0 };
+              const b = basis[p.id] || { opening: 0, refilled: 0, restocked: 0, transferred: 0 };
               const c = closing[p.id];
               const has = c !== "" && c != null;
               const sold = has ? sys - Number(c) : null;
@@ -143,7 +143,7 @@ export default function Closing() {
                 <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border hover:bg-slate-50 transition-colors">
                   <div className="flex-1 min-w-0">
                     <div className="font-medium leading-tight break-words">{p.name}</div>
-                    <div className="text-xs text-muted-foreground">{rp(p.price)} · Awal {b.opening} · Restok {b.restocked} · Refill {b.refilled} · Terjual <span className={sold > 0 ? "text-green-700 font-semibold" : sold < 0 ? "text-red-600 font-semibold" : ""}>{sold ?? "-"}</span></div>
+                    <div className="text-xs text-muted-foreground">{rp(p.price)} · Awal {b.opening} · Restok {b.restocked} · Refill {b.refilled}{b.transferred ? <> · <span className="text-sky-700">Transfer -{b.transferred}</span></> : null} · Terjual <span className={sold > 0 ? "text-green-700 font-semibold" : sold < 0 ? "text-red-600 font-semibold" : ""}>{sold ?? "-"}</span></div>
                   </div>
                   <input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
                 </div>
