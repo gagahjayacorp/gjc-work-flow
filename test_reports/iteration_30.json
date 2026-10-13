@@ -1,0 +1,23 @@
+{
+  "summary": "Full backend + light frontend test of new feature 'Transfer Stok Cabang -> Gudang'. 11 pytest tests all PASS covering: /transfers/available math, over-available 400, create pending leaving stock unchanged, closing blocked while pending, staff cancel + 409 on repeat, cross-branch cancel 409, warehouse confirm with edited received_qty producing diff & has_discrepancy and moving stock (branch -sent, warehouse +received), second confirm 409, staff 403 on confirm/reject, reject requires note, /closings/running includes transferred, closing persists item.transferred_out and uses correct sold = opening+refill+restock-transferred_out-closing (transfer NOT in omzet), owner edit closing keeps transferred_out formula. UI smoke test as owner: /transfers route loads via sidebar entry 'Transfer ke Gudang', all filter buttons (transfer-filter-all/pending/completed/rejected/cancelled) render, 'Ada Selisih' badge shown on completed-with-diff item, new-transfer-btn hidden for owner (warehouse side) as expected.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_transfer_cabang_gudang.py",
+    "/app/test_reports/pytest/transfer_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "cancel_transfer: returns 409 for both 'not found' and 'already processed' and even for 'wrong branch'. Acceptable but a staff of another branch gets the same 409 as a race condition. Low priority.",
+    "transfer_available uses closing_basis which pulls window from last closing (including synthetic). Verified test still passes with set-initial-stock creating synthetic closing. Logic consistent across endpoints.",
+    "warehouse confirm persists diffs in-place on items; branch_stock delta uses sent qty while warehouse adjust uses received qty — matches spec that difference is 'recorded' (via diff/has_discrepancy) but physical stock reflects reality. Good.",
+    "Create closing explicitly blocks when pending transfers exist (count > 0) with Indonesian message mentioning 'transfer' — matches spec."
+  ],
+  "updated_files": ["/app/backend/tests/test_transfer_cabang_gudang.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100% (smoke)"},
+  "test_credentials": "Owner gagahjayacorp@gmail.com / gudang123. TEST_ users created and torn down via API + direct Mongo cleanup.",
+  "seed_data_creation": "Created TEST_<hex>_BranchA, _BranchB, StaffA, StaffB, WH user, Prod with initial stocks 100/50; all removed in teardown + a follow-up Mongo cleanup deleted leftover TEST_ transfers (4), closings (3). No real data touched.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend test file /app/backend/tests/test_transfer_cabang_gudang.py is self-contained (creates & cleans TEST_ data). Safe to re-run as regression. Frontend staff-side flow (new-transfer-btn, submit-transfer-btn disabled when over, transfer-qty-{pid}, cancel-transfer-btn, confirm/reject with transfer-recv-{pid} + transfer-action-note + transfer-diff-{pid}) was only validated by code inspection + owner UI smoke; a deeper staff/warehouse UI run would require creating ephemeral TEST_ staff & warehouse accounts and logging in via UI."
+}

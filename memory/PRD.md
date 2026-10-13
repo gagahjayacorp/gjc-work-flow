@@ -382,3 +382,17 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - Backend seed() (jalan otomatis saat startup, termasuk production saat deploy): migrasi satu kali `closing_dedupe_v1` — untuk tiap (branch_id, date, created_by_id) non-synthetic dengan >1 dokumen, simpan `created_at` terkecil & hapus sisanya beserta `balance_moves` yang `ref`-nya mengarah ke closing yang dihapus. Ditempatkan SEBELUM pembuatan unique index agar index bisa terbentuk di production yang punya duplikat. Idempoten (guarded settings key).
 - Frontend ProfitReport.js: baris `<tfoot>` TOTAL (`data-testid=profit-total-row`) menjumlahkan semua kolom numerik (Terjual, Omzet Real, Omzet System, HPP, Cash, QRIS, Diskon, Operasional, Gross Profit, Selisih).
 - Terverifikasi preview: migrasi jalan (no-op, tak ada dup), index aktif, footer TOTAL akurat (Omzet 320rb, Omzet System 310rb, HPP 155rb, Gross Profit 135rb, Selisih 10rb). Dedupe produksi aktif saat redeploy.
+
+
+## CHANGELOG — 2026-10-13 (Transfer Stok Cabang → Gudang)
+- Koleksi baru `transfers` (status: pending | completed | rejected | cancelled, items: qty kirim, received_qty, diff, history).
+- Endpoint: GET /api/transfers/available (staff), POST /api/transfers (staff, validasi qty ≤ tersedia = stok berjalan − transfer selesai − transfer pending), GET /api/transfers, PUT /api/transfers/{id}/confirm (owner/admin gudang, received_qty bisa diedit, selisih dicatat + has_discrepancy), /reject (wajib catatan), /cancel (staff, hanya pending).
+- Stok berpindah HANYA saat konfirmasi: stok cabang −qty kirim, stok gudang +qty diterima. Klaim status atomik (anti double-confirm).
+- Closing: diblokir bila ada transfer pending. Terjual = Awal + Refill + Restok − Transfer Keluar − Sisa; item menyimpan `transferred_out`; transfer bukan omzet. Window transfer berbasis `created_at` closing sebelumnya, jadi koreksi closing lama tidak membatalkan transfer. edit_closing & preview koreksi AuditReport ikut memakai rumus baru.
+- Frontend: halaman /transfers (menu "Transfer ke Gudang", semua role), TransferRequestDialog, TransferDetailDialog; Closing.js menampilkan "Transfer -N".
+- Testing agent iteration_30: backend 11/11 PASS, UI smoke owner PASS. Alur UI staff belum diuji lewat browser (tidak ada akun staff di preview).
+
+## Backlog
+- P1: Export laporan OPEX & Keuangan ke PDF/Excel
+- P2: Sticky search form closing; Panel Riwayat Koreksi; warning Recharts mobile dashboard; refactor server.py
+
