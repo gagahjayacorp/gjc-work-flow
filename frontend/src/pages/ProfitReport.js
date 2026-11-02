@@ -97,7 +97,7 @@ export default function ProfitReport() {
 
   const editPreview = editDoc ? (() => {
     let sold = 0, omzetSystem = 0, hpp = 0;
-    editDoc.items.forEach((it) => { const s = it.opening + it.refilled + (it.restocked || 0) - Number(editVals[it.product_id] || 0); sold += s; omzetSystem += s * (it.price || 0); hpp += s * (it.cost || 0); });
+    editDoc.items.forEach((it) => { const s = it.opening + it.refilled + (it.restocked || 0) - (it.transferred_out || 0) - Number(editVals[it.product_id] || 0); sold += s; omzetSystem += s * (it.price || 0); hpp += s * (it.cost || 0); });
     const totalOp = opItems.reduce((a, r) => a + (Number(r.amount) || 0), 0);
     const disc = (Number(money.bundling_25) || 0) * 1000 + (Number(money.bundling_29) || 0) * 2000 + (Number(money.diskon_partai) || 0);
     const cash = Number(money.cash) || 0, qris = Number(money.qris) || 0;
@@ -245,7 +245,7 @@ export default function ProfitReport() {
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500 sticky top-0"><tr><th className="text-left px-3 py-2">Produk</th><th className="text-right px-3 py-2">Awal</th><th className="text-right px-3 py-2">Restok</th><th className="text-right px-3 py-2">Total Refill</th><th className="text-right px-3 py-2 w-24">Sisa Fisik</th><th className="text-right px-3 py-2">Terjual</th></tr></thead>
                   <tbody>
                     {editDoc.items.map((it) => {
-                      const s = it.opening + it.refilled + (it.restocked || 0) - Number(editVals[it.product_id] || 0);
+                      const s = it.opening + it.refilled + (it.restocked || 0) - (it.transferred_out || 0) - Number(editVals[it.product_id] || 0);
                       return (
                         <tr key={it.product_id} className="border-t border-border">
                           <td className="px-3 py-1.5">{it.name}</td>
