@@ -4,6 +4,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 import os
+import re
 import uuid
 import calendar
 import logging
@@ -818,6 +819,10 @@ async def _apply_correction(coll, rid: str, body: CorrectBody, user: dict, label
         raise HTTPException(status_code=404, detail="Tidak ditemukan")
     if r.get("status") != "completed":
         raise HTTPException(status_code=400, detail=f"Hanya {label} selesai yang bisa dikoreksi")
+    if coll == "restocks" and r.get("completed_at"):
+        covered = await db.closings.find_one({"branch_id": r["branch_id"], "created_at": {"$gte": r["completed_at"]}})
+        if covered:
+            raise HTTPException(status_code=400, detail=f"Restok ini sudah masuk closing {covered.get('branch_name') or ''} tanggal {covered.get('date')}. Koreksi tidak bisa dilakukan di sini — lakukan melalui edit closing di Laporan Audit.")
     new_map = {i.product_id: i.received_qty for i in body.items}
     for it in r["items"]:
         if it["product_id"] in new_map:
@@ -1107,7 +1112,7 @@ async def cancel_transfer(tid: str, user: dict = Depends(get_current_user)):
 async def closing_basis(branch_id: str, end_ts: str):
     """Stok Awal = snapshot closing_qty dari closing TERAKHIR cabang (tidak dihitung ulang dari stok live).
     Refill/Restok dihitung hanya jika completed_at jatuh di window (prev_closing_created_at, end_ts]."""
-    prev = await db.closings.find_one({"branch_id": branch_id}, sort=[("created_at", -1)])
+    prev = await db.closings.find_one({"branch_id": branch_id, "created_at": {"$lt": end_ts}}, sort=[("created_at", -1)])
     prev_ts = prev.get("created_at") if prev else None
     opening_map = {}
     if prev:
@@ -2391,6 +2396,106 @@ async def balance_mutasi(account: Optional[str] = None, start: Optional[str] = N
     out.sort(key=lambda m: (m.get("date") or "", m.get("created_at") or ""), reverse=True)
     return {"moves": out, "cash_opening": cash_open, "bank_opening": bank_open,
             "activated": bool(s.get("activated"))}
+
+# ---------------- Perbaikan Data (Owner) ----------------
+class RecomputeBody(BaseModel):
+    reread_opening: bool = False
+
+async def _recompute_closing(c: dict, reread_opening: bool):
+    """Baca ulang Restok (dan opsional Stok Awal) dari data untuk window closing ini; hitung ulang sold & total."""
+    opening_map, _, restocked, _ = await closing_basis(c["branch_id"], c["created_at"])
+    items, diffs, before = [], [], {}
+    total_sold, omzet_system, total_hpp = 0, 0.0, 0.0
+    for it in c["items"]:
+        it = dict(it)
+        pid = it["product_id"]
+        before[pid] = {"opening": it.get("opening", 0), "restocked": it.get("restocked", 0) or 0, "sold": it.get("sold", 0)}
+        if reread_opening:
+            it["opening"] = opening_map.get(pid, 0)
+        it["restocked"] = restocked.get(pid, 0)
+        it["sold"] = it.get("opening", 0) + it.get("refilled", 0) + it["restocked"] - (it.get("transferred_out", 0) or 0) - it.get("closing", 0)
+        it["omzet"] = it["sold"] * (it.get("price", 0) or 0)
+        it["hpp"] = it["sold"] * (it.get("cost", 0) or 0)
+        it["gross_profit"] = it["omzet"] - it["hpp"]
+        it["discrepancy"] = it["sold"] < 0
+        it["discrepancy_qty"] = abs(it["sold"]) if it["sold"] < 0 else 0
+        b = before[pid]
+        if b["opening"] != it.get("opening", 0) or b["restocked"] != it["restocked"] or b["sold"] != it["sold"]:
+            diffs.append({"product_id": pid, "name": it.get("name"), "opening_before": b["opening"], "opening_after": it.get("opening", 0),
+                          "restocked_before": b["restocked"], "restocked_after": it["restocked"], "sold_before": b["sold"], "sold_after": it["sold"]})
+        total_sold += it["sold"]; omzet_system += it["omzet"]; total_hpp += it["hpp"]
+        items.append(it)
+    cash, qris = c.get("total_cash", 0) or 0, c.get("total_qris", 0) or 0
+    disc, ops = c.get("discount", 0) or 0, c.get("operational_cost", 0) or 0
+    omzet_real = cash + qris + disc + ops
+    gross = cash + qris - total_hpp
+    upd = {"items": items, "total_sold": total_sold, "total_omzet": omzet_real, "total_omzet_system": omzet_system,
+           "total_hpp": total_hpp, "total_gross_profit": gross, "profit": gross, "net_profit": gross - disc - ops,
+           "selisih": omzet_real - omzet_system, "discrepancy_items": sum(1 for i in items if i.get("discrepancy"))}
+    keys = ("total_sold", "total_omzet", "total_omzet_system", "total_hpp", "total_gross_profit", "net_profit", "selisih")
+    totals = {k: {"before": c.get(k, 0) or 0, "after": upd[k]} for k in keys}
+    return upd, diffs, totals, before
+
+@api.post("/admin/closings/{cid}/recompute")
+async def recompute_closing(cid: str, body: RecomputeBody, apply: bool = False, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    c = await db.closings.find_one({"id": cid})
+    if not c:
+        raise HTTPException(status_code=404, detail="Closing tidak ditemukan")
+    if c.get("synthetic"):
+        raise HTTPException(status_code=400, detail="Closing Set Stok Awal tidak bisa dihitung ulang")
+    upd, diffs, totals, before = await _recompute_closing(c, body.reread_opening)
+    if apply:
+        log = {"at": now_iso(), "by": user["name"], "reread_opening": body.reread_opening, "before": before,
+               "totals_before": {k: v["before"] for k, v in totals.items()}}
+        await db.closings.update_one({"id": cid}, {"$set": {**upd, "recomputed_by": user["name"], "recomputed_at": log["at"]}, "$push": {"recompute_history": log}})
+    return {"applied": apply, "closing": {"id": cid, "branch_name": c.get("branch_name"), "date": c.get("date"), "created_by": c.get("created_by"), "created_at": c.get("created_at")},
+            "diffs": diffs, "totals": totals}
+
+async def _find_restock(rid: str):
+    if len(rid) < 6:
+        raise HTTPException(status_code=400, detail="ID restok minimal 6 karakter")
+    rows = await db.restocks.find({"id": {"$regex": f"^{re.escape(rid)}"}}).to_list(5)
+    if not rows:
+        raise HTTPException(status_code=404, detail="Restok tidak ditemukan")
+    if len(rows) > 1:
+        raise HTTPException(status_code=400, detail="ID restok cocok dengan lebih dari 1 data, tulis ID lebih lengkap")
+    return rows[0]
+
+@api.post("/admin/restocks/{rid}/reconcile")
+async def reconcile_restock(rid: str, apply: bool = False, user: dict = Depends(get_current_user)):
+    """Kembalikan stok cabang yang terpotong karena koreksi restok setelah closing tersimpan."""
+    require_owner(user)
+    r = await _find_restock(rid)
+    if r.get("reconciled_at"):
+        raise HTTPException(status_code=400, detail=f"Restok ini sudah direkonsiliasi pada {r['reconciled_at']} oleh {r.get('reconciled_by')}")
+    if r.get("status") != "completed" or not r.get("completed_at") or not r.get("corrected_at"):
+        raise HTTPException(status_code=400, detail="Restok ini belum completed atau belum pernah dikoreksi")
+    c = await db.closings.find_one({"branch_id": r["branch_id"], "created_at": {"$gte": r["completed_at"]}}, sort=[("created_at", 1)])
+    if not c or c["created_at"] >= r["corrected_at"]:
+        raise HTTPException(status_code=400, detail="Koreksi restok ini tidak terjadi setelah closing tersimpan, tidak perlu rekonsiliasi")
+    hist = c.get("recompute_history") or []
+    old_rst = {pid: v.get("restocked", 0) for pid, v in hist[0]["before"].items()} if hist else {it["product_id"]: it.get("restocked", 0) or 0 for it in c["items"]}
+    _, _, fresh, _ = await closing_basis(r["branch_id"], c["created_at"])
+    reclosed = set()
+    async for lc in db.closings.find({"branch_id": r["branch_id"], "created_at": {"$gt": r["corrected_at"]}}):
+        for it in lc.get("items", []):
+            reclosed.add(it["product_id"])
+    stock = {s["product_id"]: s.get("qty", 0) for s in await db.branch_stock.find({"branch_id": r["branch_id"]}).to_list(5000)}
+    rows = []
+    for it in r["items"]:
+        pid = it["product_id"]
+        delta = old_rst.get(pid, 0) - fresh.get(pid, 0)
+        skip = pid in reclosed
+        rows.append({"product_id": pid, "name": it.get("name"), "restocked_in_closing": old_rst.get(pid, 0), "restocked_now": fresh.get(pid, 0),
+                     "delta": delta, "stock_before": stock.get(pid, 0), "stock_after": stock.get(pid, 0) + (0 if skip else delta), "skipped_reclosed": skip})
+    if apply:
+        for row in rows:
+            if not row["skipped_reclosed"] and row["delta"]:
+                await adjust_branch(r["branch_id"], row["product_id"], row["delta"])
+        await db.restocks.update_one({"id": r["id"]}, {"$set": {"reconciled_at": now_iso(), "reconciled_by": user["name"], "reconcile_log": rows}})
+    return {"applied": apply, "restock": {"id": r["id"], "branch_name": r.get("branch_name"), "completed_at": r.get("completed_at"), "corrected_at": r.get("corrected_at")},
+            "closing": {"id": c["id"], "date": c.get("date"), "created_by": c.get("created_by"), "created_at": c.get("created_at")}, "rows": rows}
 
 async def _archive_closing(c: dict, user: dict, reason: str):
     c.pop("_id", None)

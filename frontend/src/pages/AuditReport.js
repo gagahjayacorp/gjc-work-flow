@@ -6,6 +6,7 @@ import { MagnifyingGlass, PencilSimple, CaretDown, Scales, DownloadSimple } from
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { OperationalRows } from "@/components/OperationalRows";
+import { DataRepairPanel } from "@/components/DataRepairPanel";
 
 export default function AuditReport() {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -56,6 +57,8 @@ export default function AuditReport() {
       <PageHeader title="Laporan Audit Closing" subtitle="Cek detail qty, selisih uang harian per cabang & daftar barang terjual. Koreksi stok/omzet bila ada salah input." action={
         <input data-testid="audit-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
       } />
+
+      <DataRepairPanel closings={rows} onDone={load} />
 
       {rows.length === 0 && <div className="text-center text-muted-foreground py-16 bg-white border border-border rounded-md">Belum ada closing pada tanggal ini.</div>}
 
