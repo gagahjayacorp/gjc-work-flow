@@ -7,6 +7,7 @@ const CAT_CLS = {
   "Closing Cabang": "bg-emerald-100 text-emerald-800",
   "Closing Cabang (QRIS)": "bg-emerald-100 text-emerald-800",
   "Penjualan Langsung": "bg-green-100 text-green-800",
+  "Pembayaran Piutang": "bg-green-100 text-green-800",
   "OPEX": "bg-red-100 text-red-700",
   "DP PO": "bg-amber-100 text-amber-800",
   "Pelunasan PO": "bg-amber-100 text-amber-800",

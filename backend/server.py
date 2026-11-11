@@ -5,6 +5,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import re
+import math
 import uuid
 import calendar
 import logging
@@ -1429,8 +1430,10 @@ async def add_direct_sale_payment(sid: str, body: DirectSalePaymentBody, user: d
         raise HTTPException(status_code=400, detail="Pilih Cash atau Transfer")
     paid = s.get("paid_amount", 0) or 0
     remaining = (s.get("total", 0) or 0) - paid
-    if body.amount <= 0:
+    if not math.isfinite(body.amount) or body.amount <= 0:
         raise HTTPException(status_code=400, detail="Nominal pembayaran harus lebih dari 0")
+    if body.date and body.date < (s.get("date") or ""):
+        raise HTTPException(status_code=400, detail="Tanggal pembayaran tidak boleh sebelum tanggal penjualan")
     if body.amount > remaining + 0.001:
         raise HTTPException(status_code=400, detail=f"Nominal melebihi sisa piutang ({remaining:,.0f})".replace(",", "."))
     p = {"id": str(uuid.uuid4()), "amount": body.amount, "account": body.account, "date": body.date or today_str(),

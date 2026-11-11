@@ -405,3 +405,12 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - POST /api/admin/restocks/{id-prefix}/reconcile?apply= (Owner): delta = restok di closing (sebelum recompute) − restok hasil baca ulang, ditambahkan ke branch_stock. Produk yang sudah di-closing lagi setelah corrected_at dilewati. Klaim atomik, hanya bisa sekali.
 - UI: panel "Perbaikan Data" di Laporan Audit (Lihat Dulu → Terapkan).
 - iteration_31: backend 14/14, frontend PASS. Belum dijalankan di production.
+
+## CHANGELOG — Penjualan Langsung: Metode Pembayaran & Piutang Tempo
+- payment_method: cash | transfer | tempo. Cash → balance move Cash; Transfer → Rekening; Tempo → tanpa balance move, piutang (buyer_name wajib, due_date opsional, payments[], paid_amount, payment_status paid|unpaid).
+- POST /api/direct-sales/{id}/payments (Owner): cicilan boleh, nominal ≤ sisa, tanggal ≥ tanggal penjualan, akun Cash/Transfer → balance move ref "{id}:pay" kategori "Pembayaran Piutang".
+- Edit: Tempo yang sudah ada pembayaran tidak bisa diubah ke Langsung, dan total tidak boleh di bawah yang sudah dibayar. Hapus juga menghapus mutasi pembayaran.
+- Saldo & Arus Kas: penjualan Tempo masuk per pembayaran. Laporan Profit tetap dihitung saat posting (accrual).
+- UI: tombol metode 3 pilihan, badge Lunas/Belum Lunas, tombol Input Pembayaran (Owner), riwayat pembayaran, total piutang bulan ini.
+- iteration_32: backend 12/12, frontend PASS.
+

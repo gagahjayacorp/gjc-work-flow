@@ -1,0 +1,27 @@
+{
+  "summary": "Tested direct sale payment methods (cash/transfer/tempo) and receivable payments end-to-end. Backend: 12/12 pytest pass (create cash->cash move, transfer->bank move, tempo w/o buyer 400 + stock rollback, tempo unpaid no move, payment validation 0/over-remaining/invalid account/non-tempo/404, warehouse_admin 403, partial->unpaid, final->paid, PUT rules: tempo with payments cannot switch to cash (400), total<paid 400 with stock untouched, tempo edit keeps payments + :pay moves, cash->tempo removes sale move, tempo->transfer recreates bank move, DELETE restores stock + removes sale and :pay moves, finance ledger shows tempo only via 'Pembayaran Piutang'). Balance tracking was already activated (settings untouched). Frontend (owner, 1920x1080): method buttons, tempo buyer/due fields, client-side buyer-required toast, status Lunas/Belum Lunas, sisa + jatuh tempo label, ds-month-receivable updates, pay dialog prefilled with remaining, partial transfer + final cash payments, pay button disappears when Lunas, ds-payments history in Detail, transfer sale shows Lunas and no pay button; balance moves verified (bank sale, cash+bank Pembayaran Piutang). All TEST_ data removed.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "PUT /api/direct-sales/{id}", "issue": "Not race-safe against concurrent payment: PUT computes paid from a stale read and $set paid_amount/payment_status, so a payment posted between read and write can be overwritten in status (payments array kept). Low risk (single owner)."},
+    {"endpoint": "POST /api/direct-sales/{id}/payments", "issue": "No validation that the payment date is on or after the sale date; NaN/inf amounts are not rejected explicitly."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "DirectSalePage", "issues": ["'Piutang belum lunas' only sums the selected month, so unpaid tempo sales from earlier months are hidden. Consider a global outstanding-receivables figure.", "The Catatan input in the sale dialog has no data-testid.", "Date inputs use the native browser picker (same as the rest of the app)."]},
+      {"screen": "ProfitReport", "issues": ["The direct-sale row puts the full total (tempo and transfer included) in the 'cash' column. Accrual is intended, but the column label may mislead."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter32_direct_sale_payment.py", "/app/test_reports/pytest/pytest_iter32.xml"],
+  "action_items": ["Optional: show a global (all months) outstanding-receivables total on the page", "Optional: add data-testid to the Catatan input", "Optional: validate payment date >= sale date"],
+  "critical_code_review_comments": [
+    "DirectSalePaymentDialog prefills Math.round(remaining). If the remaining amount has decimals (for example a decimal discount), the rounded-up value exceeds remaining and the client check blocks submit.",
+    "update_direct_sale: _ds_payment_fields uses s.payments from a stale read; consider a conditional update on paid_amount like the payment endpoint does."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter32_direct_sale_payment.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100%"},
+  "seed_data_creation": "None persisted. TEST_ sales and a TEST_WA warehouse_admin user were created and deleted via the API. Stock was restored (Air Mineral 480) and the balance settings doc was unchanged.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Balance tracking is activated in preview (cash_opening 1,000,000, bank_opening 2,000,000). The regression file test_iter32_direct_sale_payment.py uses dates in 2026-01 and cleans up via a module fixture. The container date is 2026-11-11. Use absolute URLs with page.request in Playwright."
+}
