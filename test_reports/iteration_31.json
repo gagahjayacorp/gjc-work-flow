@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Perbaikan Data feature end to end (backend + UI) on an isolated TEST_ scenario: TEST_ branch with 2 staff, a warehouse admin and 2 products. Steps: Set Stok Awal, normal restock A (corrected before any closing), duplicate restock B, shift-1 closing, the guard blocking a correction of B, shift-2 closing by a second staff on the same date, and the old bad correction of B simulated directly in Mongo. Backend: 14/14 pytest passed. closing_basis now uses only closings with created_at < end_ts, so recomputing shift 1 ignores shift 2. Normal create closing / running stock still take the opening from the latest closing. Recompute preview leaves the DB unchanged. Recompute apply overwrites items and totals, keeps cash/qris/omzet real, and pushes recompute_history. reread_opening re-reads Stok Awal from shift 1 (99 -> 12). Reconcile preview/apply works with an 8-char prefix both before and after recompute (uses recompute_history[0].before); a second apply returns 400; products closed again after corrected_at are skipped. Owner-only: staff and warehouse_admin get 403. Error cases return 404/400. Frontend /audit: the panel toggle, Lihat Dulu/Terapkan per closing, the Baca ulang Stok Awal checkbox, the reconcile input (preview disabled under 6 chars), the result tables and the success/error toasts all work and match the backend. All TEST_ data was deleted at the end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/restocks/{rid}/reconcile?apply=true", "issue": "Not atomic: the reconciled_at check happens first and the $set comes after the adjust_branch loop. Two concurrent applies (double click, two tabs) could both add the delta to stock. Suggest claiming first with update_one({id, reconciled_at:{$exists:false}}, {$set:{reconciled_at...}}) and adjusting only if modified_count==1."},
+      {"endpoint": "PUT /api/restocks/{id}/correct", "issue": "The guard query counts synthetic closings (Set Stok Awal) as 'covering'. After a Set Stok Awal, the correction is blocked with a message telling the user to edit the closing in Laporan Audit, but synthetic closings are not shown or editable there. Suggest adding synthetic:{$ne:true} or a different message."},
+      {"endpoint": "POST /api/admin/restocks/{rid}/reconcile", "issue": "The delta is closing.restocked(before) minus the restocked re-read for the WHOLE closing window. If another restock in the same window was also changed after the closing, its difference gets attributed to this restock (edge case)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/audit Perbaikan Data", "issues": [
+        "The recompute rows only show branch name + staff + created time, with no 'Shift 1/2' label. If one staff does both shifts, or many branches close on the same date, the two closings are hard to tell apart.",
+        "After Terapkan, the result tables are cleared and only a toast is shown. Consider keeping the applied diff visible.",
+        "The reconcile 'already reconciled' toast shows a raw ISO timestamp (2026-11-11T16:08:39.243082+00:00). Format it as a local date-time.",
+        "Existing issue: audit-date uses the native browser date picker, and its default comes from toISOString (UTC date) while the backend uses the server-local date."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter31_data_repair.py", "/app/test_reports/pytest/iter31.xml"],
+  "action_items": [
+    "Optional: make reconcile apply atomic (claim reconciled_at before adjusting branch_stock)",
+    "Optional: exclude synthetic closings from the restock-correction guard, or adjust its message",
+    "Optional UX: show a shift/time label clearly in the recompute rows and format the reconciled_at timestamp in the error message"
+  ],
+  "critical_code_review_comments": [
+    "_recompute_closing only goes through c['items']. A product restocked in the window but missing from the closing items is not added (consistent with create_closing, which also only uses body.items).",
+    "Recompute of shift 1 does not cascade to shift 2. This is by design (manual, with the reread_opening checkbox); the owner must remember to recompute later closings.",
+    "Recompute and reconcile have no audit trail outside the closing/restock docs (recompute_history and reconcile_log are stored). This is acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter31_data_repair.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100%"},
+  "seed_data_creation": "Per run: TEST_xxxxxx_KFT branch, _s1/_s2 branch_staff, _wh warehouse_admin, _P1/_P2 products, 2 restocks, closings and stock rows. All deleted by id at the end (users are deleted by Mongo _id because the users collection has no 'id' field). No pre-existing data was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && python -m pytest tests/test_iter31_data_repair.py -n 0 -v. Tests are ordered in one class with a module-scoped fixture, and the bad correction is simulated via pymongo. KEEP_DATA=1 keeps the data (ids in /tmp/iter31_ctx.json) for UI testing; clean up afterwards with cleanup() from that module. The preview server date is 2026-11-11, so set audit-date explicitly in UI tests."
+}

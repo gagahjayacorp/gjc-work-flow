@@ -396,3 +396,12 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - P1: Export laporan OPEX & Keuangan ke PDF/Excel
 - P2: Sticky search form closing; Panel Riwayat Koreksi; warning Recharts mobile dashboard; refactor server.py
 
+
+
+## CHANGELOG — 2026-11-11 (Perbaikan Data GJC KFT)
+- closing_basis: closing sebelumnya = closing dengan created_at < end_ts (bisa dipakai untuk menghitung ulang closing lama).
+- _apply_correction (restok): ditolak bila sudah ada closing non-sintetis dengan created_at >= completed_at restok. Pesan: koreksi lewat edit closing di Laporan Audit.
+- POST /api/admin/closings/{cid}/recompute?apply= (Owner): baca ulang Restok (opsional Stok Awal) lalu timpa sold, omzet, HPP dan semua total. Cash/QRIS, Omzet Real dan mutasi saldo tetap. Disimpan di recompute_history.
+- POST /api/admin/restocks/{id-prefix}/reconcile?apply= (Owner): delta = restok di closing (sebelum recompute) − restok hasil baca ulang, ditambahkan ke branch_stock. Produk yang sudah di-closing lagi setelah corrected_at dilewati. Klaim atomik, hanya bisa sekali.
+- UI: panel "Perbaikan Data" di Laporan Audit (Lihat Dulu → Terapkan).
+- iteration_31: backend 14/14, frontend PASS. Belum dijalankan di production.

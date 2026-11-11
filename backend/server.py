@@ -820,7 +820,7 @@ async def _apply_correction(coll, rid: str, body: CorrectBody, user: dict, label
     if r.get("status") != "completed":
         raise HTTPException(status_code=400, detail=f"Hanya {label} selesai yang bisa dikoreksi")
     if coll == "restocks" and r.get("completed_at"):
-        covered = await db.closings.find_one({"branch_id": r["branch_id"], "created_at": {"$gte": r["completed_at"]}})
+        covered = await db.closings.find_one({"branch_id": r["branch_id"], "synthetic": {"$ne": True}, "created_at": {"$gte": r["completed_at"]}})
         if covered:
             raise HTTPException(status_code=400, detail=f"Restok ini sudah masuk closing {covered.get('branch_name') or ''} tanggal {covered.get('date')}. Koreksi tidak bisa dilakukan di sini — lakukan melalui edit closing di Laporan Audit.")
     new_map = {i.product_id: i.received_qty for i in body.items}
@@ -2468,7 +2468,7 @@ async def reconcile_restock(rid: str, apply: bool = False, user: dict = Depends(
     require_owner(user)
     r = await _find_restock(rid)
     if r.get("reconciled_at"):
-        raise HTTPException(status_code=400, detail=f"Restok ini sudah direkonsiliasi pada {r['reconciled_at']} oleh {r.get('reconciled_by')}")
+        raise HTTPException(status_code=400, detail=f"Restok ini sudah direkonsiliasi pada {r['reconciled_at'][:16].replace('T', ' ')} UTC oleh {r.get('reconciled_by')}")
     if r.get("status") != "completed" or not r.get("completed_at") or not r.get("corrected_at"):
         raise HTTPException(status_code=400, detail="Restok ini belum completed atau belum pernah dikoreksi")
     c = await db.closings.find_one({"branch_id": r["branch_id"], "created_at": {"$gte": r["completed_at"]}}, sort=[("created_at", 1)])
@@ -2490,10 +2490,12 @@ async def reconcile_restock(rid: str, apply: bool = False, user: dict = Depends(
         rows.append({"product_id": pid, "name": it.get("name"), "restocked_in_closing": old_rst.get(pid, 0), "restocked_now": fresh.get(pid, 0),
                      "delta": delta, "stock_before": stock.get(pid, 0), "stock_after": stock.get(pid, 0) + (0 if skip else delta), "skipped_reclosed": skip})
     if apply:
+        claim = await db.restocks.update_one({"id": r["id"], "reconciled_at": {"$exists": False}}, {"$set": {"reconciled_at": now_iso(), "reconciled_by": user["name"], "reconcile_log": rows}})
+        if claim.modified_count == 0:
+            raise HTTPException(status_code=409, detail="Restok ini sudah direkonsiliasi. Muat ulang halaman.")
         for row in rows:
             if not row["skipped_reclosed"] and row["delta"]:
                 await adjust_branch(r["branch_id"], row["product_id"], row["delta"])
-        await db.restocks.update_one({"id": r["id"]}, {"$set": {"reconciled_at": now_iso(), "reconciled_by": user["name"], "reconcile_log": rows}})
     return {"applied": apply, "restock": {"id": r["id"], "branch_name": r.get("branch_name"), "completed_at": r.get("completed_at"), "corrected_at": r.get("corrected_at")},
             "closing": {"id": c["id"], "date": c.get("date"), "created_by": c.get("created_by"), "created_at": c.get("created_at")}, "rows": rows}
 
