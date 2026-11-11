@@ -1308,8 +1308,31 @@ class DirectSaleBody(BaseModel):
     date: Optional[str] = None
     note: Optional[str] = ""
     discount: Optional[float] = 0
-    payment_method: Optional[str] = "cash"  # "cash" | "transfer"
+    payment_method: Optional[str] = "cash"  # "cash" | "transfer" | "tempo"
+    buyer_name: Optional[str] = ""
+    due_date: Optional[str] = None
     items: List[DirectSaleItem]
+
+class DirectSalePaymentBody(BaseModel):
+    amount: float
+    account: str  # "cash" | "transfer"
+    date: Optional[str] = None
+    note: Optional[str] = ""
+
+def _ds_payment_fields(body: DirectSaleBody, total: float, payments: list):
+    method = body.payment_method if body.payment_method in ("cash", "transfer", "tempo") else "cash"
+    if method == "tempo":
+        buyer = (body.buyer_name or "").strip()
+        if not buyer:
+            raise HTTPException(status_code=400, detail="Nama pembeli wajib diisi untuk penjualan Tempo")
+        paid = sum(p.get("amount", 0) for p in payments)
+        if paid > total + 0.001:
+            raise HTTPException(status_code=400, detail=f"Total penjualan tidak boleh lebih kecil dari pembayaran yang sudah masuk ({paid:,.0f})".replace(",", "."))
+        return {"payment_method": "tempo", "buyer_name": buyer, "due_date": body.due_date or None, "paid_amount": paid,
+                "payment_status": "paid" if paid >= total - 0.001 else "unpaid"}
+    if payments:
+        raise HTTPException(status_code=400, detail="Penjualan Tempo yang sudah ada pembayaran tidak bisa diubah ke Langsung")
+    return {"payment_method": method, "buyer_name": (body.buyer_name or "").strip(), "due_date": None, "paid_amount": total, "payment_status": "paid"}
 
 @api.post("/direct-sales")
 async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_current_user)):
@@ -1331,12 +1354,19 @@ async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_curr
     discount = body.discount or 0
     subtotal = total
     total = max(0.0, subtotal - discount)
+    try:
+        pay = _ds_payment_fields(body, total, [])
+    except HTTPException:
+        for it in items:
+            await adjust_warehouse(it["product_id"], it["qty"])
+        raise
     doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "note": body.note or "",
-           "items": items, "subtotal": subtotal, "discount": discount, "total": total,
-           "payment_method": body.payment_method or "cash", "created_by": user["name"], "created_at": now_iso()}
+           "items": items, "subtotal": subtotal, "discount": discount, "total": total, **pay, "payments": [],
+           "created_by": user["name"], "created_at": now_iso()}
     await db.direct_sales.insert_one(doc)
-    acct = "bank" if (body.payment_method == "transfer") else "cash"
-    await add_balance_move(doc["id"], acct, "in", total, doc["date"], "Penjualan Langsung", body.note or "")
+    if pay["payment_method"] != "tempo":
+        acct = "bank" if pay["payment_method"] == "transfer" else "cash"
+        await add_balance_move(doc["id"], acct, "in", total, doc["date"], "Penjualan Langsung", body.note or "")
     doc.pop("_id", None)
     return doc
 
@@ -1368,6 +1398,7 @@ async def update_direct_sale(sid: str, body: DirectSaleBody, user: dict = Depend
             total += sub
     if not new_items:
         raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
+    pay = _ds_payment_fields(body, max(0.0, total - (body.discount or 0)), s.get("payments") or [])
     for it in s.get("items", []):
         await adjust_warehouse(it["product_id"], it.get("qty", 0))
     for it in new_items:
@@ -1377,12 +1408,41 @@ async def update_direct_sale(sid: str, body: DirectSaleBody, user: dict = Depend
     subtotal = total
     total = max(0.0, subtotal - discount)
     upd = {"date": body.date or s.get("date"), "note": body.note or "", "items": new_items,
-           "subtotal": subtotal, "discount": discount, "total": total,
-           "payment_method": body.payment_method or "cash", "edited_by": user["name"], "edited_at": now_iso()}
+           "subtotal": subtotal, "discount": discount, "total": total, **pay,
+           "edited_by": user["name"], "edited_at": now_iso()}
     await db.direct_sales.update_one({"id": sid}, {"$set": upd})
     await clear_balance_moves(sid)
-    acct = "bank" if (body.payment_method == "transfer") else "cash"
-    await add_balance_move(sid, acct, "in", total, upd["date"], "Penjualan Langsung", body.note or "")
+    if pay["payment_method"] != "tempo":
+        acct = "bank" if pay["payment_method"] == "transfer" else "cash"
+        await add_balance_move(sid, acct, "in", total, upd["date"], "Penjualan Langsung", body.note or "")
+    return await db.direct_sales.find_one({"id": sid}, {"_id": 0})
+
+@api.post("/direct-sales/{sid}/payments")
+async def add_direct_sale_payment(sid: str, body: DirectSalePaymentBody, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    s = await db.direct_sales.find_one({"id": sid})
+    if not s:
+        raise HTTPException(status_code=404, detail="Penjualan tidak ditemukan")
+    if s.get("payment_method") != "tempo":
+        raise HTTPException(status_code=400, detail="Hanya penjualan Tempo yang bisa diinput pembayaran")
+    if body.account not in ("cash", "transfer"):
+        raise HTTPException(status_code=400, detail="Pilih Cash atau Transfer")
+    paid = s.get("paid_amount", 0) or 0
+    remaining = (s.get("total", 0) or 0) - paid
+    if body.amount <= 0:
+        raise HTTPException(status_code=400, detail="Nominal pembayaran harus lebih dari 0")
+    if body.amount > remaining + 0.001:
+        raise HTTPException(status_code=400, detail=f"Nominal melebihi sisa piutang ({remaining:,.0f})".replace(",", "."))
+    p = {"id": str(uuid.uuid4()), "amount": body.amount, "account": body.account, "date": body.date or today_str(),
+         "note": (body.note or "").strip(), "by": user["name"], "at": now_iso()}
+    new_paid = paid + body.amount
+    status = "paid" if new_paid >= (s.get("total", 0) or 0) - 0.001 else "unpaid"
+    claim = await db.direct_sales.update_one({"id": sid, "paid_amount": s.get("paid_amount", 0)},
+                                             {"$push": {"payments": p}, "$set": {"paid_amount": new_paid, "payment_status": status}})
+    if claim.modified_count == 0:
+        raise HTTPException(status_code=409, detail="Data pembayaran berubah. Muat ulang halaman.")
+    acct = "bank" if body.account == "transfer" else "cash"
+    await add_balance_move(f"{sid}:pay", acct, "in", body.amount, p["date"], "Pembayaran Piutang", f"{s.get('buyer_name', '')} {p['note']}".strip())
     return await db.direct_sales.find_one({"id": sid}, {"_id": 0})
 
 @api.delete("/direct-sales/{sid}")
@@ -1394,6 +1454,7 @@ async def delete_direct_sale(sid: str, user: dict = Depends(get_current_user)):
             await adjust_warehouse(it["product_id"], it.get("qty", 0))
         await db.direct_sales.delete_one({"id": sid})
         await clear_balance_moves(sid)
+        await clear_balance_moves(f"{sid}:pay")
     return {"ok": True}
 
 
@@ -1763,6 +1824,11 @@ async def finance_ledger():
                             "description": f"{p.get('supplier', 'Supplier')}{tag} — {p.get('description', '')}".strip(" —"),
                             "amount": pay.get("amount", 0), "ref": p.get("id")})
     async for s in db.direct_sales.find({}):
+        if s.get("payment_method") == "tempo":
+            for pay in s.get("payments", []):
+                entries.append({"date": pay.get("date"), "type": "in", "category": "Pembayaran Piutang",
+                                "description": f"{s.get('buyer_name', '')} {pay.get('note', '')}".strip(), "amount": pay.get("amount", 0), "ref": s.get("id")})
+            continue
         if s.get("total"):
             entries.append({"date": s.get("date"), "type": "in", "category": "Penjualan Langsung",
                             "description": s.get("note") or f"{len(s.get('items', []))} barang", "amount": s.get("total", 0), "ref": s.get("id"),
