@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   House, Package, Warehouse, Truck, ArrowsClockwise, ClipboardText, Stack,
-  Storefront, SignOut, List, X, ChartLineUp, Wallet, UsersThree, Buildings,
+  Storefront, SignOut, List, X, ChartLineUp, ChartBar, Wallet, UsersThree, Buildings,
   Bank, ShoppingCart, Receipt, Sun, ShoppingBag, MagnifyingGlass, Tag, FileText, TrendUp, Lock, ArrowsLeftRight, ArrowUUpLeft,
 } from "@phosphor-icons/react";
 
@@ -36,6 +36,7 @@ const GROUPS = [
     { to: "/audit", label: "Laporan Closing", icon: MagnifyingGlass, roles: ["owner"] },
     { to: "/finance-report", label: "Laporan Keuangan", icon: Receipt, roles: ["owner"] },
     { to: "/profit", label: "Laporan Profit", icon: ChartLineUp, roles: ["owner"] },
+    { to: "/product-analysis", label: "Analisa Produk", icon: ChartBar, roles: ["owner"] },
   ] },
   { label: "Manajemen", items: [
     { to: "/users", label: "Manajemen User", icon: UsersThree, roles: ["owner"] },

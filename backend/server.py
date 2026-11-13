@@ -1548,6 +1548,24 @@ async def list_closings(branch_id: Optional[str] = None, date: Optional[str] = N
                  "sku_count": len(c.get("items", []))} for c in docs]
     return docs
 
+@api.get("/reports/products")
+async def product_analysis(start: str, end: str, branch_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    require_owner(user)
+    q = {"date": {"$gte": start, "$lte": end}, "synthetic": {"$ne": True}}
+    if branch_id:
+        q["branch_id"] = branch_id
+    docs = dedup_closings(await db.closings.find(q, {"_id": 0}).to_list(100000))
+    agg = {}
+    for c in docs:
+        for it in c.get("items", []):
+            sold = it.get("sold", 0) or 0
+            omzet = sold * (it.get("price", 0) or 0)
+            hpp = sold * (it.get("cost", 0) or 0)
+            r = agg.setdefault(it["product_id"], {"product_id": it["product_id"], "name": it.get("name", "?"), "sold": 0, "omzet": 0.0, "hpp": 0.0, "gross_profit": 0.0})
+            r["sold"] += sold; r["omzet"] += omzet; r["hpp"] += hpp; r["gross_profit"] += omzet - hpp
+    rows = sorted(agg.values(), key=lambda r: (-r["sold"], (r["name"] or "").lower()))
+    return {"closings": len(docs), "rows": rows}
+
 @api.get("/reports/net-profit")
 async def net_profit_report(start: Optional[str] = None, end: Optional[str] = None, branch_id: Optional[str] = None, user: dict = Depends(get_current_user)):
     require_owner(user)

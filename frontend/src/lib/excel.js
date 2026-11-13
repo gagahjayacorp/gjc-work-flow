@@ -17,6 +17,18 @@ export function exportPriceListXlsx(rows) {
   XLSX.writeFile(wb, "Daftar-Harga.xlsx");
 }
 
+// Export Analisa Produk: semua kolom tabel + baris TOTAL
+export function exportProductAnalysisXlsx(rows, total, start, end, branchName) {
+  const data = rows.map((r, i) => ({ No: i + 1, "Nama Produk": r.name, "Unit Terjual": r.sold, "Total Omzet": Math.round(r.omzet), "Total HPP": Math.round(r.hpp), "Gross Profit": Math.round(r.gross_profit) }));
+  data.push({ No: "", "Nama Produk": "TOTAL", "Unit Terjual": total.sold, "Total Omzet": Math.round(total.omzet), "Total HPP": Math.round(total.hpp), "Gross Profit": Math.round(total.gross_profit) });
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws["!cols"] = [{ wch: 5 }, { wch: 40 }, { wch: 13 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Analisa Produk");
+  const tag = branchName && branchName !== "Semua Cabang" ? `_${branchName.replace(/[^\w-]+/g, "-")}` : "";
+  XLSX.writeFile(wb, `Analisa-Produk_${start}_sd_${end}${tag}.xlsx`);
+}
+
 // Export daftar stok ke file .xlsx (kolom: Nama SKU, Qty)
 export function exportStockXlsx(filename, rows) {
   const data = rows.map((r) => ({ "Nama SKU": r.name, Qty: r.qty }));

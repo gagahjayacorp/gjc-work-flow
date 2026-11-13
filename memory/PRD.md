@@ -414,3 +414,8 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - UI: tombol metode 3 pilihan, badge Lunas/Belum Lunas, tombol Input Pembayaran (Owner), riwayat pembayaran, total piutang bulan ini.
 - iteration_32: backend 12/12, frontend PASS.
 
+## CHANGELOG — Analisa Produk
+- GET /api/reports/products?start&end&branch_id (Owner): agregasi item closing non-sintetis (dedup) per produk: sold, omzet = sold × harga jual saat closing, hpp = sold × cost saat closing, gross_profit = omzet − hpp. Diurutkan dari unit terjual terbanyak.
+- Halaman /product-analysis (menu Analisa Produk, Owner): filter tanggal + cabang, baris TOTAL, Export Excel (Analisa-Produk_{start}_sd_{end}[_Cabang].xlsx).
+
+
