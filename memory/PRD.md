@@ -418,4 +418,12 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - GET /api/reports/products?start&end&branch_id (Owner): agregasi item closing non-sintetis (dedup) per produk: sold, omzet = sold × harga jual saat closing, hpp = sold × cost saat closing, gross_profit = omzet − hpp. Diurutkan dari unit terjual terbanyak.
 - Halaman /product-analysis (menu Analisa Produk, Owner): filter tanggal + cabang, baris TOTAL, Export Excel (Analisa-Produk_{start}_sd_{end}[_Cabang].xlsx).
 
+## CHANGELOG — Penjualan Langsung: Disc/pcs & perbaikan form
+- Diskon level transaksi dihapus untuk penjualan baru (discount = 0). Item menyimpan price, disc, net_price, dan subtotal = (price − disc) × qty. subtotal = total = jumlah subtotal item. Disc harus angka valid, 0 ≤ disc ≤ harga.
+- Edit penjualan memakai harga tersimpan per item, bukan harga katalog terbaru.
+- Dialog form max-h 92vh dan bisa di-scroll. Daftar produk punya kolom Qty Jual, Disc/pcs dan Total.
+- Detail History berbentuk tabel: Nama Item, Harga/pcs, Disc/pcs, Harga Jual/pcs, Qty, Total. Diskon transaksi data lama ditampilkan sebagai catatan.
+- iteration_34: backend 19/19, frontend PASS.
+
+
 

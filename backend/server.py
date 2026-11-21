@@ -1308,14 +1308,14 @@ class DirectSaleItem(BaseModel):
     price: Optional[float] = None
     disc: Optional[float] = 0
 
-def _ds_build_items(body_items: list, prods: dict):
+def _ds_build_items(body_items: list, prods: dict, old_prices: Optional[dict] = None):
     items, total = [], 0.0
     for i in body_items:
         if i.qty and i.qty > 0:
             p = prods.get(i.product_id, {})
-            price = i.price if i.price is not None else p.get("price", 0)
+            price = i.price if i.price is not None else (old_prices or {}).get(i.product_id, p.get("price", 0))
             disc = i.disc or 0
-            if disc < 0 or disc > price:
+            if not math.isfinite(disc) or disc < 0 or disc > price:
                 raise HTTPException(status_code=400, detail=f"Disc/pcs {p.get('name', '?')} harus antara 0 dan harga jual")
             net = price - disc
             sub = net * i.qty
@@ -1393,7 +1393,7 @@ async def update_direct_sale(sid: str, body: DirectSaleBody, user: dict = Depend
     if not s:
         raise HTTPException(status_code=404, detail="Penjualan tidak ditemukan")
     prods = await product_map()
-    new_items, total = _ds_build_items(body.items, prods)
+    new_items, total = _ds_build_items(body.items, prods, {it["product_id"]: it.get("price", 0) for it in s.get("items", [])})
     pay = _ds_payment_fields(body, total, s.get("payments") or [])
     for it in s.get("items", []):
         await adjust_warehouse(it["product_id"], it.get("qty", 0))

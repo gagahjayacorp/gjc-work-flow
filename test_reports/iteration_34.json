@@ -1,0 +1,30 @@
+{
+  "summary": "Iteration 34: Tested the 3 Penjualan Langsung Gudang changes. (1) Dialog height: the 'Penjualan Baru' dialog has max-h 92vh and scrolls. Checked at 1920x800, 1366x650 and 390x844: the dialog stays inside the viewport, the title, date, method buttons, product list and submit button can all be reached, and the submit button lands in view after scrolling. (2) The transaction-level Diskon field is gone (direct-sale-discount does not exist). Every product row has Qty Jual + Disc/pcs inputs, and desktop shows a per-row Total. 'Subtotal (setelah disc)' was correct: 3x(10000-1500)+2x10000=45.500. A disc above the price shows a toast and blocks submit. (3) The History Detail table ds-detail-table-{id} shows Nama Item, Harga/pcs, Disc/pcs, Harga Jual/pcs, Qty, Total with the right values. The edit dialog pre-fills disc and qty. After an edit (disc 1500->2000) the total became 44.000. Input Pembayaran (Tempo, Transfer 44.000) set the status to Lunas. Backend: a new pytest module with 7 tests passes: item price/disc/net_price/subtotal; doc subtotal=total=sum with discount=0; cash balance move equals the total after disc; disc<0 or disc>price returns 400 with warehouse stock unchanged; disc=price is allowed; Tempo total is after disc and the payment limit follows it; PUT recomputes, restores and re-deducts stock, rejects an invalid disc without touching stock, and replaces the balance move; DELETE restores stock. The iter32 payment regression suite (12 tests) still passes. All TEST_ sales are deleted, stock is restored and no balance moves are left.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST/PUT /api/direct-sales", "issue": "disc is not checked for being a finite number. A JSON NaN gets past `disc < 0 or disc > price` and would be saved as NaN. Add a math.isfinite check, as the payments endpoint already does."},
+      {"endpoint": "PUT /api/direct-sales/{id}", "issue": "An edit reprices items at the current product price (i.price is None from the frontend), so if the catalog price changed since the sale, editing silently changes the historical Harga/pcs. This behaviour existed before this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "DirectSale dialog mobile 390px", "issues": ["The Total column is hidden on mobile (by design; the row total is shown inline under the price). The 'Langsung Cash' and 'Langsung Transfer' buttons wrap onto 2 lines. This is acceptable."]},
+      {"screen": "DirectSale dialog", "issues": ["A negative Disc/pcs is not blocked on the client. The backend returns 400 and the toast shows its message, so this is minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter34_direct_sale_item_disc.py", "/app/backend/tests/test_iter32_direct_sale_payment.py", "/app/test_reports/pytest/iter34.xml"],
+  "action_items": ["Optional: reject a non-finite disc in _ds_build_items", "Optional: block a negative Disc/pcs on the client"],
+  "critical_code_review_comments": [
+    "_ds_build_items checks disc before any adjust_warehouse call, so a rejected request never leaves stock half-changed. Good.",
+    "Running test_iter32 and test_iter34 at the same time under xdist makes the iter34 stock-equality assertions flaky, because both modules pick the same top-stock product. Run them separately or give them different products."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter34_direct_sale_item_disc.py"],
+  "success_rate": {"backend": "100% (19/19 when each module is run on its own)", "frontend": "100%"},
+  "seed_data_creation": "None kept. The TEST_ sales created by the tests and the UI run were all deleted by id, stock was restored and no balance moves are left.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The browser clock in preview is Nov 2026, so UI-created sales land in month 2026-11. Pytest uses date 2026-01-16. All products are priced Rp10.000. Run test_iter34 separately from test_iter32: running them in parallel causes stock-count races."
+}
