@@ -103,7 +103,10 @@ export default function Closing() {
     try {
       const operational_items = opItems.map((r) => ({ amount: Number(r.amount) || 0, note: (r.note || "").trim() }));
       const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: totalOperational, operational_items });
-      toast.success(`Closing tersimpan. Gross Profit: ${rp(r.data.profit)} • Selisih: ${rp(r.data.selisih)}`);
+      const sel = Math.round(Number(r.data.selisih) || 0);
+      const selTxt = `Rp${sel > 0 ? "+" : ""}${sel.toLocaleString("id-ID")}`;
+      if (Math.abs(sel) <= 15000) toast.success(`Closing Tersimpan. Selisih: ${selTxt}`);
+      else toast.warning(`Closing Tersimpan. Selisih: ${selTxt}. Silahkan Konfirmasi ke Owner`, { duration: 10000 });
       setAlreadyClosed(true);
       if (draftKey) localStorage.removeItem(draftKey);
       setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setOpItems([{ amount: "", note: "" }]); setCash(""); setQris(""); loadHistory(); setTab("history");

@@ -1227,6 +1227,8 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     await add_balance_move(doc["id"], "cash", "in", cash, d, "Closing Cabang", user.get("branch_name") or "")
     await add_balance_move(doc["id"], "bank", "in", qris, d, "Closing Cabang (QRIS)", user.get("branch_name") or "")
     doc.pop("_id", None)
+    if user.get("role") == "branch_staff":
+        return {"id": doc["id"], "date": doc["date"], "branch_name": doc.get("branch_name"), "selisih": doc["selisih"], "created_at": doc["created_at"]}
     return doc
 
 @api.get("/closings/my-status")
