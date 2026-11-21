@@ -1306,6 +1306,25 @@ class DirectSaleItem(BaseModel):
     product_id: str
     qty: int
     price: Optional[float] = None
+    disc: Optional[float] = 0
+
+def _ds_build_items(body_items: list, prods: dict):
+    items, total = [], 0.0
+    for i in body_items:
+        if i.qty and i.qty > 0:
+            p = prods.get(i.product_id, {})
+            price = i.price if i.price is not None else p.get("price", 0)
+            disc = i.disc or 0
+            if disc < 0 or disc > price:
+                raise HTTPException(status_code=400, detail=f"Disc/pcs {p.get('name', '?')} harus antara 0 dan harga jual")
+            net = price - disc
+            sub = net * i.qty
+            items.append({"product_id": i.product_id, "name": p.get("name", "?"), "qty": i.qty, "price": price, "disc": disc, "net_price": net, "subtotal": sub})
+            total += sub
+    if not items:
+        raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
+    items.sort(key=lambda x: (x["name"] or "").lower())
+    return items, total
 
 class DirectSaleBody(BaseModel):
     date: Optional[str] = None
@@ -1341,28 +1360,12 @@ def _ds_payment_fields(body: DirectSaleBody, total: float, payments: list):
 async def create_direct_sale(body: DirectSaleBody, user: dict = Depends(get_current_user)):
     require_owner(user)
     prods = await product_map()
-    items = []
-    total = 0.0
-    for i in body.items:
-        if i.qty and i.qty > 0:
-            p = prods.get(i.product_id, {})
-            price = i.price if i.price is not None else p.get("price", 0)
-            sub = price * i.qty
-            items.append({"product_id": i.product_id, "name": p.get("name", "?"), "qty": i.qty, "price": price, "subtotal": sub})
-            await adjust_warehouse(i.product_id, -i.qty)
-            total += sub
-    if not items:
-        raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
-    items.sort(key=lambda x: (x["name"] or "").lower())
-    discount = body.discount or 0
+    items, total = _ds_build_items(body.items, prods)
+    discount = 0
     subtotal = total
-    total = max(0.0, subtotal - discount)
-    try:
-        pay = _ds_payment_fields(body, total, [])
-    except HTTPException:
-        for it in items:
-            await adjust_warehouse(it["product_id"], it["qty"])
-        raise
+    pay = _ds_payment_fields(body, total, [])
+    for it in items:
+        await adjust_warehouse(it["product_id"], -it["qty"])
     doc = {"id": str(uuid.uuid4()), "date": body.date or today_str(), "note": body.note or "",
            "items": items, "subtotal": subtotal, "discount": discount, "total": total, **pay, "payments": [],
            "created_by": user["name"], "created_at": now_iso()}
@@ -1390,26 +1393,14 @@ async def update_direct_sale(sid: str, body: DirectSaleBody, user: dict = Depend
     if not s:
         raise HTTPException(status_code=404, detail="Penjualan tidak ditemukan")
     prods = await product_map()
-    new_items = []
-    total = 0.0
-    for i in body.items:
-        if i.qty and i.qty > 0:
-            p = prods.get(i.product_id, {})
-            price = i.price if i.price is not None else p.get("price", 0)
-            sub = price * i.qty
-            new_items.append({"product_id": i.product_id, "name": p.get("name", "?"), "qty": i.qty, "price": price, "subtotal": sub})
-            total += sub
-    if not new_items:
-        raise HTTPException(status_code=400, detail="Isi minimal 1 barang dengan qty")
-    pay = _ds_payment_fields(body, max(0.0, total - (body.discount or 0)), s.get("payments") or [])
+    new_items, total = _ds_build_items(body.items, prods)
+    pay = _ds_payment_fields(body, total, s.get("payments") or [])
     for it in s.get("items", []):
         await adjust_warehouse(it["product_id"], it.get("qty", 0))
     for it in new_items:
         await adjust_warehouse(it["product_id"], -it["qty"])
-    new_items.sort(key=lambda x: (x["name"] or "").lower())
-    discount = body.discount or 0
+    discount = 0
     subtotal = total
-    total = max(0.0, subtotal - discount)
     upd = {"date": body.date or s.get("date"), "note": body.note or "", "items": new_items,
            "subtotal": subtotal, "discount": discount, "total": total, **pay,
            "edited_by": user["name"], "edited_at": now_iso()}

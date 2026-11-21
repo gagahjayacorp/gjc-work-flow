@@ -21,7 +21,7 @@ export default function DirectSalePage() {
   const [qty, setQty] = useState({});
   const [search, setSearch] = useState("");
   const [priceFilter, setPriceFilter] = useState("");
-  const [discount, setDiscount] = useState("");
+  const [disc, setDisc] = useState({});
   const [payMethod, setPayMethod] = useState("cash");
   const [expanded, setExpanded] = useState({});
   const [saving, setSaving] = useState(false);
@@ -34,24 +34,24 @@ export default function DirectSalePage() {
   useEffect(() => { load(); }, [month]);
   useEffect(() => { api.get("/products").then((r) => setProducts(r.data)); }, []);
 
-  const openNew = () => { setEditId(null); setQty({}); setNote(""); setDiscount(""); setPayMethod("cash"); setBuyer(""); setDueDate(""); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
+  const openNew = () => { setEditId(null); setQty({}); setDisc({}); setNote(""); setPayMethod("cash"); setBuyer(""); setDueDate(""); setDate(new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true); };
   const openEdit = (s) => {
-    const q = {}; s.items.forEach((it) => { q[it.product_id] = String(it.qty); });
-    setEditId(s.id); setQty(q); setNote(s.note || ""); setDiscount(s.discount ? String(Math.round(s.discount)) : ""); setPayMethod(s.payment_method || "cash"); setBuyer(s.buyer_name || ""); setDueDate(s.due_date || ""); setDate(s.date || new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true);
+    const q = {}; const d = {};
+    s.items.forEach((it) => { q[it.product_id] = String(it.qty); if (it.disc) d[it.product_id] = String(Math.round(it.disc)); });
+    setEditId(s.id); setQty(q); setDisc(d); setNote(s.note || ""); setPayMethod(s.payment_method || "cash"); setBuyer(s.buyer_name || ""); setDueDate(s.due_date || ""); setDate(s.date || new Date().toISOString().slice(0, 10)); setSearch(""); setPriceFilter(""); setOpen(true);
   };
-  const subtotal = Object.entries(qty).reduce((a, [id, v]) => {
-    const p = products.find((x) => x.id === id);
-    return a + (Number(v) || 0) * (p?.price || 0);
-  }, 0);
-  const total = Math.max(0, subtotal - (Number(discount) || 0));
+  const netPrice = (p) => Math.max(0, (p?.price || 0) - (Number(disc[p?.id]) || 0));
+  const badDisc = products.some((p) => Number(qty[p.id]) > 0 && (Number(disc[p.id]) || 0) > (p.price || 0));
+  const subtotal = Object.entries(qty).reduce((a, [id, v]) => a + (Number(v) || 0) * netPrice(products.find((x) => x.id === id)), 0);
 
   const submit = async () => {
-    const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, qty: Number(v) }));
+    const items = Object.entries(qty).filter(([, v]) => Number(v) > 0).map(([product_id, v]) => ({ product_id, qty: Number(v), disc: Number(disc[product_id]) || 0 }));
     if (items.length === 0) return toast.error("Isi minimal 1 barang dengan qty");
+    if (badDisc) return toast.error("Disc/pcs tidak boleh melebihi harga jual");
     if (payMethod === "tempo" && !buyer.trim()) return toast.error("Nama pembeli wajib diisi untuk penjualan Tempo");
     setSaving(true);
     try {
-      const payload = { date, note, discount: Number(discount) || 0, payment_method: payMethod, buyer_name: buyer, due_date: payMethod === "tempo" ? (dueDate || null) : null, items };
+      const payload = { date, note, payment_method: payMethod, buyer_name: buyer, due_date: payMethod === "tempo" ? (dueDate || null) : null, items };
       if (editId) { await api.put(`/direct-sales/${editId}`, payload); toast.success("Penjualan diperbarui & saldo/stok disesuaikan"); }
       else { await api.post("/direct-sales", payload); toast.success(payMethod === "tempo" ? "Penjualan Tempo dicatat sebagai piutang" : payMethod === "transfer" ? "Penjualan dicatat, masuk ke saldo Rekening" : "Penjualan dicatat, masuk ke saldo Cash"); }
       setOpen(false); load();
@@ -104,13 +104,28 @@ export default function DirectSalePage() {
             </div>
             {expanded[s.id] && (
               <div className="border-t border-border">
-                {s.items.map((it) => (
-                  <div key={it.product_id} className="flex items-center gap-2 px-4 py-2 border-t border-border first:border-t-0 text-sm">
-                    <div className="flex-1 min-w-0"><div className="font-medium break-words">{it.name}</div><div className="text-xs text-muted-foreground">{rp(it.price)} / pcs</div></div>
-                    <div className="w-16 text-right tabular-nums">×{it.qty}</div>
-                    <div className="w-24 text-right tabular-nums font-semibold text-green-700">{rp(it.subtotal)}</div>
-                  </div>
-                ))}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm min-w-[560px]" data-testid={`ds-detail-table-${s.id}`}>
+                    <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider"><tr><th className="text-left px-4 py-2">Nama Item</th><th className="text-right px-3 py-2">Harga/pcs</th><th className="text-right px-3 py-2">Disc/pcs</th><th className="text-right px-3 py-2">Harga Jual/pcs</th><th className="text-right px-3 py-2">Qty</th><th className="text-right px-4 py-2">Total</th></tr></thead>
+                    <tbody>
+                      {s.items.map((it) => {
+                        const d = it.disc || 0;
+                        const net = it.net_price ?? (it.price - d);
+                        return (
+                          <tr key={it.product_id} className="border-t border-border" data-testid={`ds-detail-row-${s.id}-${it.product_id}`}>
+                            <td className="px-4 py-2 font-medium">{it.name}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{rp(it.price)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums text-red-600">{d ? rp(d) : "-"}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{rp(net)}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">{it.qty}</td>
+                            <td className="px-4 py-2 text-right tabular-nums font-semibold text-green-700">{rp(net * it.qty)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {s.discount ? <div className="px-4 py-2 border-t border-border text-xs text-muted-foreground text-right">Diskon transaksi (data lama): −{rp(s.discount)}</div> : null}
                 {(s.payments || []).length > 0 && (
                   <div className="px-4 py-2 border-t border-border bg-slate-50 text-xs space-y-1" data-testid={`ds-payments-${s.id}`}>
                     <div className="font-semibold text-slate-600">Riwayat Pembayaran</div>
@@ -125,11 +140,10 @@ export default function DirectSalePage() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)]">
+        <DialogContent className="max-w-2xl w-[95vw] grid-cols-[minmax(0,1fr)] max-h-[92vh] overflow-y-auto" data-testid="direct-sale-dialog">
           <DialogHeader><DialogTitle>{editId ? "Edit Penjualan Langsung" : "Penjualan Langsung Baru"}</DialogTitle></DialogHeader>
-          <div className="grid sm:grid-cols-3 gap-3">
+          <div className="grid sm:grid-cols-2 gap-3">
             <div><label className="text-sm font-medium">Tanggal</label><input data-testid="direct-sale-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
-            <div><label className="text-sm font-medium">Diskon (Rp)</label><input data-testid="direct-sale-discount" type="number" min="0" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
             <div><label className="text-sm font-medium">Catatan (opsional)</label><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="cth: Jual ke reseller" className="mt-1 w-full h-10 px-3 rounded-md border border-input focus:ring-2 focus:ring-primary focus:outline-none" /></div>
           </div>
           <div>
@@ -154,16 +168,22 @@ export default function DirectSalePage() {
               {[...new Set(products.map((p) => p.price || 0))].sort((a, b) => a - b).map((pr) => <option key={pr} value={pr}>{rp(pr)}</option>)}
             </select>
           </div>
-          <div className="max-h-72 overflow-y-auto border border-border rounded-md">
-            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-20 text-right">Qty Jual</span></div>
-            {rows.map((p) => (
-              <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
-                <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}</div></div>
-                <input data-testid={`direct-sale-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-              </div>
-            ))}
+          <div className="max-h-[40vh] overflow-y-auto border border-border rounded-md">
+            <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider sticky top-0 font-semibold z-10"><span className="flex-1">Produk</span><span className="w-20 text-right">Qty Jual</span><span className="w-24 text-right">Disc/pcs</span><span className="hidden sm:block w-24 text-right">Total</span></div>
+            {rows.map((p) => {
+              const q = Number(qty[p.id]) || 0;
+              const bad = (Number(disc[p.id]) || 0) > (p.price || 0);
+              return (
+                <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
+                  <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}{Number(disc[p.id]) > 0 ? ` → ${rp(netPrice(p))}` : ""}<span className="sm:hidden">{q > 0 ? ` • ${rp(q * netPrice(p))}` : ""}</span></div></div>
+                  <input data-testid={`direct-sale-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                  <input data-testid={`direct-sale-disc-${p.id}`} type="number" min="0" value={disc[p.id] || ""} onChange={(e) => setDisc({ ...disc, [p.id]: e.target.value })} placeholder="0" className={`w-24 shrink-0 h-8 px-2 text-right rounded border focus:ring-2 focus:ring-primary focus:outline-none ${bad ? "border-red-400" : "border-input"}`} />
+                  <span className="hidden sm:block w-24 text-right tabular-nums text-sm font-semibold">{q > 0 ? rp(q * netPrice(p)) : "-"}</span>
+                </div>
+              );
+            })}
           </div>
-          <div className="bg-slate-50 rounded-md px-3 py-2 text-sm text-right" data-testid="direct-sale-total">Subtotal {rp(subtotal)}{Number(discount) > 0 ? ` − Diskon ${rp(Number(discount))}` : ""} = <b className="text-green-700">{rp(total)}</b></div>
+          <div className="bg-slate-50 rounded-md px-3 py-2 text-sm text-right" data-testid="direct-sale-total">Subtotal (setelah disc): <b className="text-green-700">{rp(subtotal)}</b></div>
           <DialogFooter><button data-testid="submit-direct-sale-btn" onClick={submit} disabled={saving} className="h-10 px-5 rounded-md bg-primary text-white font-semibold hover:bg-[hsl(352,72%,38%)] transition-colors disabled:opacity-60">{saving ? "Menyimpan..." : (editId ? "Simpan Perubahan" : "Simpan Penjualan")}</button></DialogFooter>
         </DialogContent>
       </Dialog>
