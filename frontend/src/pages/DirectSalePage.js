@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import api, { apiErr } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { PageHeader, rp } from "@/components/ui-kit";
+import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { Plus, Trash, ShoppingBag, CaretDown, PencilSimple } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
@@ -123,6 +123,9 @@ export default function DirectSalePage() {
                         );
                       })}
                     </tbody>
+                    <tfoot className="bg-slate-100 font-bold border-t-2 border-slate-300">
+                      <tr><td className="px-4 py-2" colSpan={5}>TOTAL</td><td className="px-4 py-2 text-right tabular-nums text-green-700" data-testid={`ds-detail-total-${s.id}`}>{rp(s.items.reduce((a, it) => a + (it.net_price ?? (it.price - (it.disc || 0))) * it.qty, 0) - (s.discount || 0))}</td></tr>
+                    </tfoot>
                   </table>
                 </div>
                 {s.discount ? <div className="px-4 py-2 border-t border-border text-xs text-muted-foreground text-right">Diskon transaksi (data lama): −{rp(s.discount)}</div> : null}
@@ -177,7 +180,10 @@ export default function DirectSalePage() {
                 <div key={p.id} className="flex items-center gap-2 px-3 py-2 border-t border-border">
                   <div className="flex-1 min-w-0"><div className="font-medium leading-tight break-words">{p.name}</div><div className="text-xs text-muted-foreground">{rp(p.price)}{Number(disc[p.id]) > 0 ? ` → ${rp(netPrice(p))}` : ""}<span className="sm:hidden">{q > 0 ? ` • ${rp(q * netPrice(p))}` : ""}</span></div></div>
                   <input data-testid={`direct-sale-qty-${p.id}`} type="number" min="0" value={qty[p.id] || ""} onChange={(e) => setQty({ ...qty, [p.id]: e.target.value })} className="w-20 shrink-0 h-8 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
-                  <input data-testid={`direct-sale-disc-${p.id}`} type="number" min="0" value={disc[p.id] || ""} onChange={(e) => setDisc({ ...disc, [p.id]: e.target.value })} placeholder="0" className={`w-24 shrink-0 h-8 px-2 text-right rounded border focus:ring-2 focus:ring-primary focus:outline-none ${bad ? "border-red-400" : "border-input"}`} />
+                  <div className={`w-24 shrink-0 h-8 flex items-center rounded border focus-within:ring-2 focus-within:ring-primary ${bad ? "border-red-400" : "border-input"}`}>
+                    <span className="pl-2 text-xs text-muted-foreground select-none">Rp</span>
+                    <MoneyInput data-testid={`direct-sale-disc-${p.id}`} value={disc[p.id] || ""} onChange={(v) => setDisc({ ...disc, [p.id]: v })} placeholder="0" className="w-full min-w-0 h-full px-1.5 text-right bg-transparent rounded focus:outline-none" />
+                  </div>
                   <span className="hidden sm:block w-24 text-right tabular-nums text-sm font-semibold">{q > 0 ? rp(q * netPrice(p)) : "-"}</span>
                 </div>
               );
