@@ -92,8 +92,10 @@ export async function readStockRows(file) {
       const ql = String(qtyRaw ?? "").toLowerCase();
       if (nl.includes("sku") || nl.includes("nama") || nl.includes("produk") || ql === "qty" || ql.includes("stok")) return;
     }
-    const qty = Number(qtyRaw);
-    out.push({ name, qty: Number.isNaN(qty) ? 0 : Math.round(qty) });
+    let s = typeof qtyRaw === "string" ? qtyRaw.trim() : qtyRaw;
+    if (typeof s === "string" && /^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+    const qty = s === "" || s == null ? NaN : Number(s);
+    out.push({ name, qty: Number.isNaN(qty) ? null : Math.round(qty) });
   });
   return out;
 }

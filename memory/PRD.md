@@ -431,6 +431,14 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - closing_basis: Stok Awal = closing_qty closing sebelumnya. Produk yang tidak ada di closing sebelumnya = 0 (fallback branch_stock dihapus atas permintaan user).
 - Review iteration_1 mencatat temuan lama lain (backlog): edit_closing reset stok live, koreksi tidak merambat ke closing berikutnya, logout tidak mencabut token, PO terbaca staff, seed reset password owner, refresh token tidak dipakai, ledger tanpa pembayaran PO, kolom Cash penjualan langsung di Laporan Profit.
 
+## CHANGELOG — Celah produk tidak terisi (Closing & Set Stok Awal)
+- Closing.js: submit yang diblokir karena item kosong mereset pencarian dan filter harga, lalu scroll + fokus ke item kosong pertama. Bila daftar produk gagal dimuat, atau ada produk aktif baru yang belum tampil (dicek ulang ke /products saat submit), muncul banner merah dengan tombol Refresh dan submit dinonaktifkan. Draft tersimpan di localStorage.
+- SetInitialStock.js: manual menolak simpan bila ada qty kosong (reset pencarian, scroll, border merah). Import wajib memuat semua produk aktif dengan qty terisi, kalau belum muncul daftar produk yang kurang dan tombol simpan nonaktif. Cek produk baru saat simpan, abaikan respons stok yang terlambat saat target diganti, dan preview lama dihapus saat upload file baru.
+- excel.js: qty kosong/tidak valid = null (bukan 0). Teks "1.000" dibaca 1000.
+- Backend /stock/set-initial: 400 bila ada produk aktif yang tidak dikirim.
+- lib/productCheck.js: findUnloadedProducts, scrollToInput.
+
+
 
 
 

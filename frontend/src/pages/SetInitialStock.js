@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "@/lib/api";
 import { PageHeader } from "@/components/ui-kit";
 import { readStockRows } from "@/lib/excel";
@@ -17,17 +17,20 @@ export default function SetInitialStock() {
   const [saving, setSaving] = useState(false);
   const [listError, setListError] = useState("");
   const [showMissing, setShowMissing] = useState(false);
+  const reqRef = useRef(0);
 
   useEffect(() => { api.get("/branches").then((r) => setBranches(r.data)); }, []);
 
   const loadStock = () => {
     const url = target === "warehouse" ? "/warehouse/stock" : `/branch-stock/${target}`;
-    setListError(""); setShowMissing(false);
+    setListError(""); setShowMissing(false); setRows([]); setQty({}); setParsed(null);
+    const req = ++reqRef.current;
     api.get(url).then((r) => {
+      if (req !== reqRef.current) return;
       setRows(r.data);
       const m = {}; r.data.forEach((x) => (m[x.product_id] = x.qty));
       setQty(m); setParsed(null);
-    }).catch(() => { setRows([]); setListError("Daftar produk gagal dimuat (koneksi terputus atau sesi habis). Refresh halaman sebelum menyimpan."); });
+    }).catch(() => { if (req !== reqRef.current) return; setRows([]); setListError("Daftar produk gagal dimuat (koneksi terputus atau sesi habis). Refresh halaman sebelum menyimpan."); });
   };
   useEffect(() => { loadStock(); /* eslint-disable-next-line */ }, [target]);
 
@@ -81,6 +84,7 @@ export default function SetInitialStock() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    setParsed(null);
     try {
       const parsedRows = await readStockRows(file);
       if (!parsedRows.length) return toast.error("File kosong / format tidak dikenali");
@@ -96,7 +100,7 @@ export default function SetInitialStock() {
     } catch (err) { toast.error("Gagal membaca file Excel"); }
   };
 
-  const importMissing = parsed ? rows.filter((r) => !parsed.matched.some((m) => m.product_id === r.product_id)) : [];
+  const importMissing = parsed ? rows.filter((r) => !parsed.matched.some((m) => m.product_id === r.product_id && m.qty != null)) : [];
 
   const saveImport = async () => {
     if (!parsed?.matched?.length) return;
@@ -183,7 +187,7 @@ export default function SetInitialStock() {
               <div className="flex items-center gap-2 text-sm font-semibold"><ListChecks size={18} className="text-green-600" /> {parsed.matched.length} SKU cocok & siap disimpan</div>
               {importMissing.length > 0 && (
                 <div className="bg-red-50 border border-red-200 rounded-md p-3" data-testid="import-missing">
-                  <div className="text-sm font-semibold text-red-700 mb-1">{importMissing.length} produk aktif belum ada di file (wajib diisi, isi 0 jika kosong):</div>
+                  <div className="text-sm font-semibold text-red-700 mb-1">{importMissing.length} produk aktif belum ada di file atau qty-nya kosong (wajib diisi, isi 0 jika kosong):</div>
                   <div className="text-xs text-red-600 max-h-32 overflow-y-auto">{importMissing.map((r) => <div key={r.product_id}>• {r.name}</div>)}</div>
                 </div>
               )}
@@ -196,7 +200,7 @@ export default function SetInitialStock() {
               {parsed.matched.length > 0 && (
                 <div className="max-h-48 overflow-y-auto border border-border rounded">
                   <table className="w-full text-sm"><tbody>
-                    {parsed.matched.map((m) => (<tr key={m.product_id} className="border-t border-border first:border-t-0"><td className="px-3 py-1.5">{m.name}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums">{m.qty}</td></tr>))}
+                    {parsed.matched.map((m) => (<tr key={m.product_id} className="border-t border-border first:border-t-0"><td className="px-3 py-1.5">{m.name}</td><td className="px-3 py-1.5 text-right font-semibold tabular-nums">{m.qty ?? <span className="text-red-600">kosong</span>}</td></tr>))}
                   </tbody></table>
                 </div>
               )}
