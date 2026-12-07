@@ -525,6 +525,10 @@ async def set_initial_stock(body: SetInitialStockBody, user: dict = Depends(get_
     """Owner: set stok live (absolut) untuk Gudang Pusat / Cabang tanpa membuat dokumen restok/closing operasional.
     Untuk Cabang, dibuat 1 closing SINTETIS sebagai titik referensi (opening & window restok/refill dihitung dari sini)."""
     require_owner(user)
+    active_ids = {p["id"] async for p in db.products.find({"active": True}, {"id": 1})}
+    missing = active_ids - {it.product_id for it in body.items}
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Masih ada {len(missing)} produk aktif yang belum diisi. Isi semua produk aktif (isi 0 jika kosong) sebelum menyimpan Set Stok Awal.")
     if body.target == "warehouse":
         for it in body.items:
             await db.warehouse_stock.update_one({"product_id": it.product_id}, {"$set": {"qty": max(0, it.qty)}}, upsert=True)

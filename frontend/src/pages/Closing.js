@@ -4,11 +4,13 @@ import { PageHeader, rp, MoneyInput } from "@/components/ui-kit";
 import { MagnifyingGlass, ClipboardText, Trash } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { OperationalRows } from "@/components/OperationalRows";
+import { findUnloadedProducts, scrollToInput } from "@/lib/productCheck";
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogFooter, AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 
 export default function Closing() {
   const [products, setProducts] = useState([]);
   const [showMissing, setShowMissing] = useState(false);
+  const [listError, setListError] = useState("");
   const [stock, setStock] = useState({});
   const [basis, setBasis] = useState({});
   const [closing, setClosing] = useState({});
@@ -53,7 +55,7 @@ export default function Closing() {
       loadedRef.current = true;
       setDraftKey(key);
     });
-    api.get("/products").then((r) => setProducts(r.data));
+    api.get("/products").then((r) => setProducts(r.data)).catch(() => setListError("Daftar produk gagal dimuat (koneksi terputus atau sesi habis). Refresh halaman sebelum submit closing. Isian Anda tersimpan otomatis."));
     api.get("/closings/my-status").then((r) => setAlreadyClosed(r.data.done));
     loadHistory();
   }, []);
@@ -97,11 +99,27 @@ export default function Closing() {
   const submit = async () => {
     if (alreadyClosed) return toast.error("Anda sudah melakukan closing untuk hari ini");
     if (submitting) return;
-    const missing = products.filter((p) => closing[p.id] === "" || closing[p.id] == null);
-    if (missing.length > 0) { setShowMissing(true); return toast.error(`Masih ada ${missing.length} item yang belum diisi. Isi semua sisa stok (isi 0 jika habis) sebelum submit.`); }
-    const items = products.map((p) => ({ product_id: p.id, closing_qty: Number(closing[p.id]) }));
+    if (listError) return toast.error(listError);
+    const missing = [...products].sort((a, b) => a.name.localeCompare(b.name)).filter((p) => closing[p.id] === "" || closing[p.id] == null);
+    if (missing.length > 0) {
+      setShowMissing(true); setQ(""); setPriceFilter("");
+      scrollToInput(`closing-qty-${missing[0].id}`);
+      return toast.error(`Masih ada ${missing.length} item yang belum diisi. Isi semua sisa stok (isi 0 jika habis) sebelum submit.`);
+    }
     if (cash === "" || qris === "") return toast.error("Total Cash & QRIS wajib diisi (isi 0 jika tidak ada)");
     setSubmitting(true);
+    try {
+      const unloaded = await findUnloadedProducts(products.map((p) => p.id));
+      if (unloaded.length > 0) {
+        const msg = `Ada ${unloaded.length} produk aktif yang belum tampil di form (${unloaded.slice(0, 3).map((p) => p.name).join(", ")}${unloaded.length > 3 ? ", ..." : ""}). Refresh halaman lalu isi produk tersebut. Isian Anda tersimpan otomatis.`;
+        setListError(msg); setSubmitting(false);
+        return toast.error(msg);
+      }
+    } catch (e) {
+      setSubmitting(false);
+      return toast.error("Tidak bisa memeriksa daftar produk (koneksi terputus atau sesi habis). Refresh halaman lalu coba lagi.");
+    }
+    const items = products.map((p) => ({ product_id: p.id, closing_qty: Number(closing[p.id]) }));
     try {
       const operational_items = opItems.map((r) => ({ amount: Number(r.amount) || 0, note: (r.note || "").trim() }));
       const r = await api.post("/closings", { items, total_cash: Number(cash) || 0, total_qris: Number(qris) || 0, bundling_25: Number(bundle25) || 0, bundling_29: Number(bundle29) || 0, diskon_partai: Number(partai) || 0, operational_cost: totalOperational, operational_items });
@@ -125,6 +143,12 @@ export default function Closing() {
 
       {tab === "input" ? (
         <>
+          {listError && (
+            <div data-testid="closing-list-error" className="bg-red-50 border border-red-200 text-red-700 rounded-md px-4 py-3 mb-4 text-sm flex flex-wrap items-center gap-3">
+              <span className="flex-1 min-w-[200px]">{listError}</span>
+              <button data-testid="closing-reload-btn" onClick={() => window.location.reload()} className="h-9 px-4 rounded-md bg-red-600 text-white font-semibold hover:bg-red-700 transition-colors">Refresh Halaman</button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-3 mb-4">
             <div className="relative flex-1 max-w-sm min-w-[180px]">
               <MagnifyingGlass size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -178,7 +202,7 @@ export default function Closing() {
               <div className="mt-4">
                 {alreadyClosed && <div data-testid="already-closed-msg" className="text-sm font-medium text-white bg-white/15 rounded-md px-3 py-2 mb-3">Anda sudah melakukan closing untuk hari ini</div>}
                 <div className="flex justify-end">
-                  <button data-testid="submit-closing-btn" onClick={submit} disabled={alreadyClosed || submitting} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{alreadyClosed ? "Sudah Closing Hari Ini" : submitting ? "Menyimpan..." : "Kirim Closing"}</button>
+                  <button data-testid="submit-closing-btn" onClick={submit} disabled={alreadyClosed || submitting || !!listError} className="h-11 px-5 rounded-md bg-white text-primary font-bold hover:bg-white/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{alreadyClosed ? "Sudah Closing Hari Ini" : submitting ? "Menyimpan..." : "Kirim Closing"}</button>
                 </div>
               </div>
             </div>
