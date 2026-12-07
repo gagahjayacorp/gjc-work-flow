@@ -1178,6 +1178,9 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     opening_map, refilled, restocked, transferred = await closing_basis(branch_id, now)
     prods = await product_map()
     submitted = {ci.product_id for ci in body.items}
+    inactive = [pid for pid in submitted if not prods.get(pid, {}).get("active", False)]
+    if inactive:
+        raise HTTPException(status_code=409, detail=f"Daftar produk sudah berubah: {len(inactive)} produk yang dikirim sudah tidak aktif. Refresh halaman lalu kirim ulang closing. Isian Anda tersimpan otomatis.")
     missing = [pid for pid, p in prods.items() if p.get("active", True) and pid not in submitted]
     if missing:
         raise HTTPException(status_code=400, detail=f"Masih ada {len(missing)} produk yang belum diisi sisa stoknya. Isi semua produk (isi 0 jika habis) sebelum menyimpan closing.")

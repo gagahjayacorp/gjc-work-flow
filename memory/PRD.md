@@ -439,6 +439,11 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - lib/productCheck.js: findUnloadedProducts, scrollToInput.
 
 
+## CHANGELOG — Closing: validasi produk nonaktif & draft per cabang
+- create_closing: 409 bila ada product_id yang dikirim tidak aktif atau tidak ada. Pesan meminta refresh. Frontend menampilkan banner Refresh dan submit dinonaktifkan.
+- Draft closing di localStorage memakai key `closing_draft_{userId}_{branchId}`. Key lama `closing_draft_{userId}` dihapus saat form dibuka.
+
+
 
 
 

@@ -32,7 +32,8 @@ export default function Closing() {
 
   useEffect(() => {
     api.get("/auth/me").then((r) => {
-      const key = `closing_draft_${r.data.id}`;
+      localStorage.removeItem(`closing_draft_${r.data.id}`);
+      const key = `closing_draft_${r.data.id}_${r.data.branch_id || "none"}`;
       api.get(`/closings/running`).then((s) => {
         const bm = {}; const m = {};
         Object.entries(s.data).forEach(([pid, v]) => { bm[pid] = v; m[pid] = v.running; });
@@ -130,7 +131,7 @@ export default function Closing() {
       setAlreadyClosed(true);
       if (draftKey) localStorage.removeItem(draftKey);
       setClosing({}); setBundle25(""); setBundle29(""); setPartai(""); setOperational(""); setOpItems([{ amount: "", note: "" }]); setCash(""); setQris(""); loadHistory(); setTab("history");
-    } catch (e) { toast.error(apiErr(e)); } finally { setSubmitting(false); }
+    } catch (e) { if (e?.response?.status === 409) setListError(apiErr(e)); toast.error(apiErr(e)); } finally { setSubmitting(false); }
   };
 
   return (
