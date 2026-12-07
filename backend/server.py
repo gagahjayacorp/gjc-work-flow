@@ -1119,10 +1119,6 @@ async def closing_basis(branch_id: str, end_ts: str):
     if prev:
         for it in prev.get("items", []):
             opening_map[it["product_id"]] = it.get("closing", 0)
-    live_fallback = {}
-    async for s in db.branch_stock.find({"branch_id": branch_id}):
-        if s["product_id"] not in opening_map:
-            live_fallback[s["product_id"]] = s.get("qty", 0)
 
     def in_window(ts):
         return bool(ts) and (prev_ts is None or ts > prev_ts) and ts <= end_ts
@@ -1142,9 +1138,6 @@ async def closing_basis(branch_id: str, end_ts: str):
         if in_window(t.get("completed_at")):
             for it in t["items"]:
                 transferred[it["product_id"]] = transferred.get(it["product_id"], 0) + (it.get("qty") or 0)
-    # Fallback stok live sudah termasuk refill/restok/transfer di window, jadi dikeluarkan agar tidak terhitung dua kali
-    for pid, qty in live_fallback.items():
-        opening_map[pid] = qty - refilled.get(pid, 0) - restocked.get(pid, 0) + transferred.get(pid, 0)
     return opening_map, refilled, restocked, transferred
 
 @api.get("/closings/running")

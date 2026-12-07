@@ -428,7 +428,7 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 ## CHANGELOG — Closing wajib isi semua produk + fallback Stok Awal
 - Closing.js: submit ditolak bila ada produk aktif yang kosong. Pesan menyebut jumlah item kosong dan input yang kosong diberi border merah. Form mengirim semua produk aktif.
 - create_closing: 400 bila ada produk aktif yang tidak dikirim. set_branch_stock baru dijalankan setelah insert berhasil, jadi closing duplikat yang ditolak tidak lagi menimpa stok.
-- closing_basis: Stok Awal = closing_qty closing sebelumnya. Bila produk tidak ada di closing itu, fallback = branch_stock − refill − restok + transfer di window, supaya penerimaan tidak terhitung dua kali.
+- closing_basis: Stok Awal = closing_qty closing sebelumnya. Produk yang tidak ada di closing sebelumnya = 0 (fallback branch_stock dihapus atas permintaan user).
 - Review iteration_1 mencatat temuan lama lain (backlog): edit_closing reset stok live, koreksi tidak merambat ke closing berikutnya, logout tidak mencabut token, PO terbaca staff, seed reset password owner, refresh token tidak dipakai, ledger tanpa pembayaran PO, kolom Cash penjualan langsung di Laporan Profit.
 
 
