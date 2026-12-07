@@ -1119,6 +1119,9 @@ async def closing_basis(branch_id: str, end_ts: str):
     if prev:
         for it in prev.get("items", []):
             opening_map[it["product_id"]] = it.get("closing", 0)
+    async for s in db.branch_stock.find({"branch_id": branch_id}):
+        if s["product_id"] not in opening_map:
+            opening_map[s["product_id"]] = s.get("qty", 0)
 
     def in_window(ts):
         return bool(ts) and (prev_ts is None or ts > prev_ts) and ts <= end_ts
@@ -1173,6 +1176,10 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
     now = now_iso()
     opening_map, refilled, restocked, transferred = await closing_basis(branch_id, now)
     prods = await product_map()
+    submitted = {ci.product_id for ci in body.items}
+    missing = [pid for pid, p in prods.items() if p.get("active", True) and pid not in submitted]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Masih ada {len(missing)} produk yang belum diisi sisa stoknya. Isi semua produk (isi 0 jika habis) sebelum menyimpan closing.")
     items = []
     total_sold = 0
     total_omzet = 0.0

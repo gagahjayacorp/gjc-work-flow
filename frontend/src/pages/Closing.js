@@ -8,6 +8,7 @@ import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader,
 
 export default function Closing() {
   const [products, setProducts] = useState([]);
+  const [showMissing, setShowMissing] = useState(false);
   const [stock, setStock] = useState({});
   const [basis, setBasis] = useState({});
   const [closing, setClosing] = useState({});
@@ -96,8 +97,9 @@ export default function Closing() {
   const submit = async () => {
     if (alreadyClosed) return toast.error("Anda sudah melakukan closing untuk hari ini");
     if (submitting) return;
-    const items = Object.entries(closing).filter(([, v]) => v !== "" && v != null).map(([product_id, v]) => ({ product_id, closing_qty: Number(v) }));
-    if (items.length === 0) return toast.error("Isi minimal 1 sisa stok");
+    const missing = products.filter((p) => closing[p.id] === "" || closing[p.id] == null);
+    if (missing.length > 0) { setShowMissing(true); return toast.error(`Masih ada ${missing.length} item yang belum diisi. Isi semua sisa stok (isi 0 jika habis) sebelum submit.`); }
+    const items = products.map((p) => ({ product_id: p.id, closing_qty: Number(closing[p.id]) }));
     if (cash === "" || qris === "") return toast.error("Total Cash & QRIS wajib diisi (isi 0 jika tidak ada)");
     setSubmitting(true);
     try {
@@ -148,7 +150,7 @@ export default function Closing() {
                     <div className="font-medium leading-tight break-words">{p.name}</div>
                     <div className="text-xs text-muted-foreground">{rp(p.price)} · Awal {b.opening} · Restok {b.restocked} · Refill {b.refilled}{b.transferred ? <> · <span className="text-sky-700">Transfer -{b.transferred}</span></> : null} · Terjual <span className={sold > 0 ? "text-green-700 font-semibold" : sold < 0 ? "text-red-600 font-semibold" : ""}>{sold ?? "-"}</span></div>
                   </div>
-                  <input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className="w-20 shrink-0 h-9 px-2 text-right rounded border border-input focus:ring-2 focus:ring-primary focus:outline-none" />
+                  <input data-testid={`closing-qty-${p.id}`} type="number" min="0" inputMode="numeric" value={c ?? ""} onChange={(e) => setClosing({ ...closing, [p.id]: e.target.value })} className={`w-20 shrink-0 h-9 px-2 text-right rounded border focus:ring-2 focus:ring-primary focus:outline-none ${showMissing && !has ? "border-red-500 bg-red-50" : "border-input"}`} />
                 </div>
               );
             })}
