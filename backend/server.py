@@ -1119,9 +1119,10 @@ async def closing_basis(branch_id: str, end_ts: str):
     if prev:
         for it in prev.get("items", []):
             opening_map[it["product_id"]] = it.get("closing", 0)
+    live_fallback = {}
     async for s in db.branch_stock.find({"branch_id": branch_id}):
         if s["product_id"] not in opening_map:
-            opening_map[s["product_id"]] = s.get("qty", 0)
+            live_fallback[s["product_id"]] = s.get("qty", 0)
 
     def in_window(ts):
         return bool(ts) and (prev_ts is None or ts > prev_ts) and ts <= end_ts
@@ -1141,6 +1142,9 @@ async def closing_basis(branch_id: str, end_ts: str):
         if in_window(t.get("completed_at")):
             for it in t["items"]:
                 transferred[it["product_id"]] = transferred.get(it["product_id"], 0) + (it.get("qty") or 0)
+    # Fallback stok live sudah termasuk refill/restok/transfer di window, jadi dikeluarkan agar tidak terhitung dua kali
+    for pid, qty in live_fallback.items():
+        opening_map[pid] = qty - refilled.get(pid, 0) - restocked.get(pid, 0) + transferred.get(pid, 0)
     return opening_map, refilled, restocked, transferred
 
 @api.get("/closings/running")
@@ -1201,7 +1205,6 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         total_sold += sold
         total_omzet += omzet
         total_hpp += hpp
-        await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
     omzet_system = total_omzet  # Σ(terjual × harga jual) — disimpan sebagai pembanding
     discrepancy_items = sum(1 for it in items if it.get("discrepancy"))
     cash = body.total_cash or 0
@@ -1231,6 +1234,8 @@ async def create_closing(body: ClosingBody, user: dict = Depends(get_current_use
         await db.closings.insert_one(doc)
     except DuplicateKeyError:
         raise HTTPException(status_code=400, detail="Anda sudah melakukan closing untuk cabang ini pada tanggal tersebut")
+    for ci in body.items:
+        await set_branch_stock(branch_id, ci.product_id, ci.closing_qty)
     await add_balance_move(doc["id"], "cash", "in", cash, d, "Closing Cabang", user.get("branch_name") or "")
     await add_balance_move(doc["id"], "bank", "in", qris, d, "Closing Cabang (QRIS)", user.get("branch_name") or "")
     doc.pop("_id", None)
