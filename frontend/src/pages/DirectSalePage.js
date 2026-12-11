@@ -133,6 +133,7 @@ export default function DirectSalePage() {
                   <div className="px-4 py-2 border-t border-border bg-slate-50 text-xs space-y-1" data-testid={`ds-payments-${s.id}`}>
                     <div className="font-semibold text-slate-600">Riwayat Pembayaran</div>
                     {s.payments.map((p) => <div key={p.id} className="flex justify-between gap-2"><span>{p.date} • {p.account === "transfer" ? "Transfer" : "Cash"} • oleh {p.by}{p.note ? ` • ${p.note}` : ""}</span><b className="tabular-nums text-green-700">{rp(p.amount)}</b></div>)}
+                    {!isPaid(s) && <div data-testid={`ds-remaining-${s.id}`} className="flex justify-between gap-2 pt-1 mt-1 border-t border-border font-semibold text-amber-700"><span>Sisa Pelunasan:</span><span className="tabular-nums">{rp(Math.max(0, (s.total || 0) - (s.payments || []).reduce((a, p) => a + (p.amount || 0), 0)))}</span></div>}
                   </div>
                 )}
               </div>

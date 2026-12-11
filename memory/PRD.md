@@ -443,6 +443,11 @@ Semua transaksi uang kini menggerakkan Saldo Cash/Rekening secara konsisten saat
 - create_closing: 409 bila ada product_id yang dikirim tidak aktif atau tidak ada. Pesan meminta refresh. Frontend menampilkan banner Refresh dan submit dinonaktifkan.
 - Draft closing di localStorage memakai key `closing_draft_{userId}_{branchId}`. Key lama `closing_draft_{userId}` dihapus saat form dibuka.
 
+## CHANGELOG — PO Ditutup bisa dibayar & Sisa Pelunasan
+- PurchaseOrders.js: tombol Bayar tampil bila payment_status != paid, apa pun statusnya, termasuk Ditutup. Backend tidak diubah karena endpoint pay memang tidak memblokir PO closed.
+- DirectSalePage.js: baris "Sisa Pelunasan" di bawah Riwayat Pembayaran untuk penjualan Tempo yang belum lunas (ds-remaining-{id}).
+
+
 
 
 
